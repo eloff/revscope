@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use revscope_api::affiliates::{
-    AffiliateAccountResponse, AffiliateMembership, JoinProgramRequest, PayoutSetupRequest,
-    PayoutSetupResponse, PublicAffiliateProgram, REF_PARAM,
+    AffiliateAccountResponse, AffiliateMembership, AffiliatePayout, JoinProgramRequest,
+    PayoutSetupRequest, PayoutSetupResponse, PublicAffiliateProgram, REF_PARAM,
 };
 #[cfg(not(feature = "self-hosted"))]
 use revscope_api::auth::NewAccountRequest;
@@ -201,7 +201,15 @@ pub(crate) fn affiliate_account(
                 payout_account_created: stripe_account_id.is_some(),
                 payouts_enabled,
                 commissions: load_recent_commissions(&conn, &[affiliate_id]).await?,
-                payouts: load_recent_payouts(&conn, &[affiliate_id]).await?,
+                // RevScope's fee is the owner's to pay, not the affiliate's to see.
+                payouts: load_recent_payouts(&conn, &[affiliate_id])
+                    .await?
+                    .into_iter()
+                    .map(|payout| AffiliatePayout {
+                        fee: None,
+                        ..payout
+                    })
+                    .collect(),
             });
         }
         Ok(AffiliateAccountResponse { memberships })

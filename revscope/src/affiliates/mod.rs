@@ -23,7 +23,9 @@ use revscope_api::affiliates::{
 
 use crate::auth::AuthError;
 use crate::db::main::Connection;
-use crate::integration::{minor_units_to_thousandths, thousandths_to_minor_units};
+use crate::integration::{
+    minor_unit_decimals, minor_units_to_thousandths, thousandths_to_minor_units,
+};
 
 pub use commissions::{record_project_affiliate_commissions, start_affiliate_commission_task};
 pub(crate) use membership::{
@@ -37,6 +39,11 @@ pub(crate) use payouts::pay_affiliate;
 pub(crate) use program::{apply_program, prepare_program, program_view};
 
 pub(crate) const STRIPE_API_BASE_URL: &str = "https://api.stripe.com";
+
+/// RevScope's fee on each payout, which the program's owner pays on top of it
+/// with their RevScope plan. None without the billing module, which is what
+/// collects it.
+pub(crate) const PAYOUT_FEE_BPS: i32 = if cfg!(feature = "billing") { 100 } else { 0 };
 
 /// Namespaces the advisory lock a project's commission run and payouts
 /// take, so a payout never sees half of a run.
@@ -157,6 +164,47 @@ fn payable(available: i64, currency: Option<&str>) -> i64 {
     };
     let minor_units = thousandths_to_minor_units(available, currency).max(0);
     minor_units_to_thousandths(minor_units, currency)
+}
+
+/// RevScope's fee on a payout of `amount`, in thousandths, rounded to the
+/// nearest whole minor unit of `currency`, since that's what can be billed.
+fn payout_fee(amount: i64, currency: &str) -> i64 {
+    let unit = minor_units_to_thousandths(1, currency);
+    let fee = i128::from(amount) * i128::from(PAYOUT_FEE_BPS);
+    let full = i128::from(FULL_BPS) * i128::from(unit);
+    ((fee + full / 2) / full * i128::from(unit)) as i64
+}
+
+/// An amount in thousandths as its currency writes it, such as `$19.50` or
+/// `19.50 EUR`, for text that leaves the app.
+fn format_amount(thousandths: i64, currency: &str) -> String {
+    let minor = thousandths_to_minor_units(thousandths, currency);
+    let decimals = u32::from(minor_unit_decimals(currency));
+    let number = if decimals == 0 {
+        minor.to_string()
+    } else {
+        let scale = 10_i64.pow(decimals);
+        format!(
+            "{}.{:0width$}",
+            minor / scale,
+            (minor % scale).abs(),
+            width = decimals as usize
+        )
+    };
+    if currency.eq_ignore_ascii_case("USD") {
+        format!("${number}")
+    } else {
+        format!("{number} {}", currency.to_ascii_uppercase())
+    }
+}
+
+/// Basis points as a percent, such as `1%` or `2.5%`.
+fn format_bps(bps: i32) -> String {
+    let whole = bps / 100;
+    match bps % 100 {
+        0 => format!("{whole}%"),
+        rest => format!("{whole}.{}%", format!("{rest:02}").trim_end_matches('0')),
+    }
 }
 
 /// `bps` basis points of `amount`, rounded toward zero, so a reversal never
@@ -354,7 +402,7 @@ async fn load_recent_payouts(
 }
 
 const PAYOUT_COLUMNS: &str = "id, affiliate_id, amount, currency, status, stripe_transfer_id,
-    error_text, EXTRACT(EPOCH FROM created_at)::bigint";
+    error_text, EXTRACT(EPOCH FROM created_at)::bigint, fee";
 
 fn payout_from_row(row: &tokio_postgres::Row) -> AffiliatePayout {
     AffiliatePayout {
@@ -371,6 +419,11 @@ fn payout_from_row(row: &tokio_postgres::Row) -> AffiliatePayout {
         stripe_transfer_id: row.get(5),
         error: row.get(6),
         created_at: row.get(7),
+        // Only a paid payout's fee is owed, and payouts from before the fee
+        // have none.
+        fee: (row.get::<_, &str>(4) == "paid")
+            .then(|| row.get::<_, i64>(8))
+            .filter(|fee| *fee > 0),
     }
 }
 
@@ -392,6 +445,25 @@ mod tests {
         assert_eq!(rate_for(&tiers, 99_999), 2_000);
         assert_eq!(rate_for(&tiers, 100_000), 2_500);
         assert_eq!(rate_for(&tiers, 10_000_000), 3_000);
+    }
+
+    #[cfg(feature = "billing")]
+    #[test]
+    fn the_fee_is_a_percent_of_the_payout_to_the_nearest_cent() {
+        assert_eq!(payout_fee(19_500, "USD"), 200);
+        assert_eq!(payout_fee(14_000, "USD"), 140);
+        assert_eq!(payout_fee(1_490, "USD"), 10);
+        assert_eq!(payout_fee(400, "USD"), 0);
+        assert_eq!(payout_fee(1_250_000, "JPY"), 13_000);
+    }
+
+    #[test]
+    fn amounts_and_rates_read_as_their_currency_writes_them() {
+        assert_eq!(format_amount(19_500, "USD"), "$19.50");
+        assert_eq!(format_amount(1_250_000, "JPY"), "1250 JPY");
+        assert_eq!(format_amount(1_250, "KWD"), "1.250 KWD");
+        assert_eq!(format_bps(100), "1%");
+        assert_eq!(format_bps(250), "2.5%");
     }
 
     #[test]

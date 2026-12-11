@@ -114,6 +114,8 @@ mod web_ui;
 
 pub use acme::{AcmeConfig, prepare_acme, start_acme_task};
 pub use affiliates::{record_project_affiliate_commissions, start_affiliate_commission_task};
+#[cfg(feature = "billing")]
+pub use billing::affiliate_fees::bill_affiliate_fees;
 pub use billing_guard::require_billing_when_configured;
 pub use connection_limit::raise_open_file_limit;
 pub use country_region::major_cities_for_country;

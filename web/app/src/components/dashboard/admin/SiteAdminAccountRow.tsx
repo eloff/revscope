@@ -1,5 +1,6 @@
 /// <reference types="solid-js" />
 import { Menu } from "@ark-ui/solid/menu";
+import { formatAffiliateAmount } from "@revscope/web-shared/affiliateTerms";
 import type { AuthSession } from "@revscope/web-shared/authState";
 import { menuContent, menuItem, menuPositioner } from "@revscope/web-shared/menuStyles";
 import {
@@ -204,6 +205,13 @@ export default function SiteAdminAccountRow(props: SiteAdminAccountRowProps) {
         <Show when={props.account.subscription} fallback={<span class={secondaryText}>None</span>}>
           {(subscription) => <SubscriptionCell subscription={subscription()} />}
         </Show>
+        <For each={props.account.affiliate_fees_owed ?? []}>
+          {(owed) => (
+            <span class={secondaryText}>
+              Affiliate fees owed: {formatAffiliateAmount(owed.amount, owed.currency)}
+            </span>
+          )}
+        </For>
       </td>
       <td class={actionsCell}>
         <Menu.Root positioning={{ placement: "bottom-end", gutter: 4 }}>

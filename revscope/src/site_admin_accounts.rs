@@ -47,6 +47,19 @@ struct SiteAdminAccount {
     users: Vec<User>,
     /// By name.
     projects: Vec<Project>,
+    /// RevScope's fees on its affiliate programs' payouts that aren't on a
+    /// Stripe invoice item, by currency: the account isn't billed through a
+    /// live Stripe subscription, the fee isn't in USD, or the daily sweep
+    /// hasn't billed it yet.
+    affiliate_fees_owed: Vec<OwedFee>,
+}
+
+#[derive(Debug, Serialize)]
+struct OwedFee {
+    /// Uppercase ISO 4217.
+    currency: String,
+    /// Thousandths of `currency`.
+    amount: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -238,6 +251,25 @@ pub(crate) fn list_accounts(
             });
         }
 
+        let mut fees_owed = FxHashMap::<String, Vec<OwedFee>>::default();
+        for row in conn
+            .query(
+                "SELECT account_id::text, currency, SUM(fee)::bigint
+                 FROM affiliate_payout_fees
+                 WHERE account_id = ANY($1::text[]::uuid[]) AND invoice_item_id IS NULL
+                 GROUP BY account_id, currency
+                 ORDER BY currency",
+                &[&account_ids],
+            )
+            .await
+            .map_err(map_query_error)?
+        {
+            fees_owed.entry(row.get(0)).or_default().push(OwedFee {
+                currency: row.get(1),
+                amount: row.get(2),
+            });
+        }
+
         let accounts = rows
             .iter()
             .map(|row| {
@@ -249,6 +281,7 @@ pub(crate) fn list_accounts(
                     subscription: subscription(row),
                     users: users.remove(&account_id).unwrap_or_default(),
                     projects: projects.remove(&account_id).unwrap_or_default(),
+                    affiliate_fees_owed: fees_owed.remove(&account_id).unwrap_or_default(),
                     account_id,
                 }
             })

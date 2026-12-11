@@ -113,6 +113,16 @@ describe("SiteAdminAccounts", () => {
     expect(cells.getByText("sub_456")).toBeInTheDocument();
   });
 
+  it("shows the affiliate fees an account owes that aren't on its bill", async () => {
+    mockApi(
+      "get",
+      ACCOUNTS,
+      page([account({ affiliate_fees_owed: [{ currency: "EUR", amount: 1_230 }] })]),
+    );
+    renderAccounts();
+    expect(await screen.findByText(/Affiliate fees owed: €1\.23/)).toBeInTheDocument();
+  });
+
   it("pages through the accounts a hundred at a time", async () => {
     const calls = mockApi("get", ACCOUNTS, ({ url }) => {
       const offset = Number(url.searchParams.get("offset"));

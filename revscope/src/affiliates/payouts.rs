@@ -9,6 +9,8 @@
 
 use std::sync::Arc;
 
+#[cfg(feature = "billing")]
+use revscope_api::affiliates::PayoutStatus;
 use revscope_api::affiliates::{AffiliatePayout, PayoutRequest};
 
 use crate::auth::AuthError;
@@ -21,7 +23,10 @@ use crate::server_context::ServerContext;
 use crate::util::block_on;
 
 use super::stripe::{StripeConnect, StripeError};
-use super::{LOCK_NAMESPACE, PAYOUT_COLUMNS, load_totals, payout_from_row};
+use super::{
+    LOCK_NAMESPACE, PAYOUT_COLUMNS, PAYOUT_FEE_BPS, format_amount, format_bps, load_totals,
+    payout_fee, payout_from_row,
+};
 
 const NO_SUCH_AFFILIATE: &str = "This program has no such affiliate.";
 const NO_PAYOUT_KEY: &str =
@@ -80,14 +85,15 @@ pub(crate) fn pay_affiliate(
                 if amount <= 0 {
                     return Err(AuthError::InvalidRequest(NOTHING_AVAILABLE));
                 }
+                let fee = payout_fee(amount, &affiliate.currency);
                 let row = conn
                     .query_one(
                         &format!(
-                            "INSERT INTO affiliate_payouts (affiliate_id, amount, currency, created_by)
-                             VALUES ($1, $2, $3, $4::text::uuid)
+                            "INSERT INTO affiliate_payouts (affiliate_id, amount, fee, currency, created_by)
+                             VALUES ($1, $2, $3, $4, $5::text::uuid)
                              RETURNING {PAYOUT_COLUMNS}"
                         ),
-                        &[&affiliate.id, &amount, &affiliate.currency, &user_id],
+                        &[&affiliate.id, &amount, &fee, &affiliate.currency, &user_id],
                     )
                     .await?;
                 Ok((payout_from_row(&row), false, affiliate))
@@ -123,16 +129,30 @@ pub(crate) fn pay_affiliate(
             }
         };
         // Only a payout still pending is settled here: another admin's resend
-        // may have settled it while Stripe answered this one.
+        // may have settled it while Stripe answered this one. A paid one's fee
+        // is owed from the same statement, so neither is ever without the other.
+        let description = fee_description(payout.amount, &payout.currency, &affiliate);
         let settled = conn
             .query_opt(
                 &format!(
-                    "UPDATE affiliate_payouts
-                     SET status = $2, stripe_transfer_id = $3, error_text = $4
-                     WHERE id = $1 AND status = 'pending'
-                     RETURNING {PAYOUT_COLUMNS}"
+                    "WITH settled AS (
+                        UPDATE affiliate_payouts
+                        SET status = $2, stripe_transfer_id = $3, error_text = $4
+                        WHERE id = $1 AND status = 'pending'
+                        RETURNING *
+                     ),
+                     owed AS (
+                        INSERT INTO affiliate_payout_fees
+                            (account_id, payout_id, fee, currency, description)
+                        SELECT pr.account_id, s.id, s.fee, s.currency, $5
+                        FROM settled s
+                        JOIN affiliates a ON a.id = s.affiliate_id
+                        JOIN projects pr ON pr.id = a.project_id
+                        WHERE s.status = 'paid' AND s.fee > 0
+                     )
+                     SELECT {PAYOUT_COLUMNS} FROM settled"
                 ),
-                &[&payout.id, &status, &transfer_id, &error],
+                &[&payout.id, &status, &transfer_id, &error, &description],
             )
             .await?;
         let row = match settled {
@@ -145,12 +165,26 @@ pub(crate) fn pay_affiliate(
                 .await?
             }
         };
-        Ok(payout_from_row(&row))
+        let payout = payout_from_row(&row);
+        // Best effort: the daily sweep bills any fee this misses.
+        #[cfg(feature = "billing")]
+        if payout.status == PayoutStatus::Paid
+            && let Err(error) =
+                crate::billing::affiliate_fees::bill_payout_fee(&server_context, payout.id).await
+        {
+            log::warn!(
+                "could not bill the fee on affiliate payout {}: {error:?}",
+                payout.id
+            );
+        }
+        Ok(payout)
     })
 }
 
 struct PayableAffiliate {
     id: i32,
+    ref_code: String,
+    project_name: String,
     stripe_account_id: Option<String>,
     payouts_enabled: bool,
     secret: String,
@@ -164,9 +198,11 @@ async fn load_affiliate(
 ) -> Result<PayableAffiliate, AuthError> {
     let row = conn
         .query_opt(
-            "SELECT a.stripe_account_id, a.payouts_enabled, p.encrypted_stripe_secret, p.currency
+            "SELECT a.stripe_account_id, a.payouts_enabled, p.encrypted_stripe_secret, p.currency,
+                    a.ref, pr.name
              FROM affiliates a
              JOIN affiliate_programs p ON p.project_id = a.project_id
+             JOIN projects pr ON pr.id = a.project_id
              WHERE a.id = $1 AND a.project_id = $2",
             &[&affiliate_id, &project_id],
         )
@@ -180,6 +216,8 @@ async fn load_affiliate(
         .ok_or(AuthError::Forbidden(NO_PAYOUT_KEY))?;
     Ok(PayableAffiliate {
         id: affiliate_id,
+        ref_code: row.get(4),
+        project_name: row.get(5),
         stripe_account_id: row.get(0),
         payouts_enabled: row.get(1),
         secret,
@@ -187,6 +225,17 @@ async fn load_affiliate(
             .get::<_, Option<String>>(3)
             .ok_or(AuthError::Forbidden(NO_PAYOUT_KEY))?,
     })
+}
+
+/// What the owner's RevScope bill says a payout's fee is for.
+fn fee_description(amount: i64, currency: &str, affiliate: &PayableAffiliate) -> String {
+    format!(
+        "Affiliate payout fee: {} of {} paid to {} for {}",
+        format_bps(PAYOUT_FEE_BPS),
+        format_amount(amount, currency),
+        affiliate.ref_code,
+        affiliate.project_name
+    )
 }
 
 /// Asks Stripe whether the affiliate's account takes transfers yet, and

@@ -55,6 +55,7 @@ function list(overrides: Partial<ProgramAffiliatesResponse> = {}): ProgramAffili
       },
     ],
     payouts: [],
+    payout_fee_bps: 100,
     ...overrides,
   };
 }
@@ -68,6 +69,7 @@ const paid: AffiliatePayout = {
   stripe_transfer_id: "tr_1",
   error: null,
   created_at: 1_760_200_000,
+  fee: 170,
 };
 
 function renderList(canPayOut = true) {
@@ -106,9 +108,14 @@ describe("ProgramAffiliates", () => {
     const user = renderList();
     await user.click(await screen.findByRole("button", { name: "Pay out ada" }));
 
-    expect(await screen.findByText("Paid $17.00 to ada.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Paid $17.00 to ada. You owe RevScope its fee of $0.17 on top."),
+    ).toBeInTheDocument();
     expect(payouts[0]?.body).toEqual({ affiliate_id: 7 });
-    expect(await screen.findByRole("table", { name: "Recent payouts" })).toHaveTextContent("tr_1");
+    const payoutsTable = await screen.findByRole("table", { name: "Recent payouts" });
+    expect(payoutsTable).toHaveTextContent("tr_1");
+    expect(within(payoutsTable).getByText("$0.17")).toBeInTheDocument();
+    expect(screen.getByText(/Each payout adds RevScope's 1% fee/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Pay out ada" })).toBeDisabled();
   });
 
@@ -157,7 +164,7 @@ describe("ProgramAffiliates", () => {
     const finish = await screen.findByRole("button", { name: "Pay out ada" });
     expect(finish).toHaveTextContent("Finish payout");
     await user.click(finish);
-    expect(await screen.findByText("Paid $17.00 to ada.")).toBeInTheDocument();
+    expect(await screen.findByText(/^Paid \$17.00 to ada\./)).toBeInTheDocument();
     expect(payouts[0]?.body).toEqual({ affiliate_id: 7 });
   });
 

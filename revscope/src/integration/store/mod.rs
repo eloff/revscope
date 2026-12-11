@@ -206,7 +206,7 @@ fn thousandths_per_minor_unit(currency: &str) -> i64 {
     }
 }
 
-fn minor_unit_decimals(currency: &str) -> u8 {
+pub(crate) fn minor_unit_decimals(currency: &str) -> u8 {
     match currency.to_ascii_uppercase().as_str() {
         "BIF" | "CLP" | "DJF" | "GNF" | "JPY" | "KMF" | "KRW" | "MGA" | "PYG" | "RWF" | "UGX"
         | "VND" | "VUV" | "XAF" | "XOF" | "XPF" => 0,

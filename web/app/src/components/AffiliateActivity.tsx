@@ -36,6 +36,8 @@ type AffiliateActivityProps = {
 /** Recent commissions and payouts, newest first as the API sends them. */
 export default function AffiliateActivity(props: AffiliateActivityProps) {
   const money = (amount: number) => formatAffiliateAmount(amount, props.currency);
+  // Only the program's owner is sent RevScope's fee, and only on paid payouts.
+  const showFees = () => props.payouts.some((payout) => payout.fee !== undefined);
   const now = Date.now() / 1000;
   const heldText = (commission: AffiliateCommission) =>
     commission.held === 0
@@ -104,6 +106,11 @@ export default function AffiliateActivity(props: AffiliateActivityProps) {
                 <th scope="col" class={numberCell}>
                   Amount
                 </th>
+                <Show when={showFees()}>
+                  <th scope="col" class={numberCell}>
+                    RevScope fee
+                  </th>
+                </Show>
                 <th scope="col">Status</th>
                 <th scope="col">Stripe transfer</th>
               </tr>
@@ -119,6 +126,13 @@ export default function AffiliateActivity(props: AffiliateActivityProps) {
                     <td class={numberCell}>
                       {formatAffiliateAmount(payout.amount, payout.currency)}
                     </td>
+                    <Show when={showFees()}>
+                      <td class={numberCell}>
+                        {payout.fee === undefined
+                          ? "—"
+                          : formatAffiliateAmount(payout.fee, payout.currency)}
+                      </td>
+                    </Show>
                     <td>
                       {PAYOUT_STATUSES[payout.status] ?? payout.status}
                       <Show when={payout.error}>

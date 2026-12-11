@@ -10,7 +10,9 @@ use crate::db::open_main_database_read;
 use crate::server_context::ServerContext;
 use crate::util::block_on;
 
-use super::{load_recent_commissions, load_recent_payouts, load_tiers, load_totals, rate_for};
+use super::{
+    PAYOUT_FEE_BPS, load_recent_commissions, load_recent_payouts, load_tiers, load_totals, rate_for,
+};
 
 pub(crate) fn program_affiliates(
     server_context: Arc<ServerContext>,
@@ -70,6 +72,7 @@ pub(crate) fn program_affiliates(
             affiliates,
             commissions: load_recent_commissions(&conn, &ids).await?,
             payouts: load_recent_payouts(&conn, &ids).await?,
+            payout_fee_bps: PAYOUT_FEE_BPS,
         })
     })
 }

@@ -173,6 +173,14 @@ async fn referred_purchases_earn_tiered_commissions_that_refunds_reverse_and_pay
     assert_eq!(paid["status"], "paid", "{paid}");
     assert_eq!(paid["amount"], 19_500);
     assert_eq!(paid["stripe_transfer_id"], "tr_1");
+    // RevScope's 1%, which the owner pays on top: $0.195, to the nearest
+    // cent. Only the billing module collects it, so only it charges it.
+    let fee = if cfg!(feature = "billing") {
+        json!(200)
+    } else {
+        Value::Null
+    };
+    assert_eq!(paid["fee"], fee);
     let transfers = stripe.requests("POST", "/v1/transfers");
     assert_eq!(transfers.len(), 1, "one transfer, never a second");
     assert_eq!(transfers[0].form_value("amount"), Some("1950"));
@@ -190,7 +198,24 @@ async fn referred_purchases_earn_tiered_commissions_that_refunds_reverse_and_pay
         "{}",
         nothing_left.body_str()
     );
+    let listed = get(
+        &server,
+        &paths::affiliates(&owner.project_id),
+        &owner.cookie,
+    )
+    .await?;
+    assert_eq!(
+        listed["payout_fee_bps"],
+        if cfg!(feature = "billing") { 100 } else { 0 }
+    );
+    assert_eq!(listed["payouts"][0]["fee"], fee);
     let own_view = get(&server, paths::AFFILIATE, &affiliate.cookie).await?;
+    assert!(
+        own_view["memberships"][0]["payouts"][0]
+            .get("fee")
+            .is_none(),
+        "the owner's fee isn't the affiliate's business: {own_view}"
+    );
     assert_eq!(own_view["memberships"][0]["paid"], 19_500);
     assert_eq!(own_view["memberships"][0]["available"], 0);
     Ok(())

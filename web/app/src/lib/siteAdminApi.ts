@@ -57,6 +57,11 @@ export type SiteAdminAccount = {
   users: SiteAdminUser[];
   /** By name. */
   projects: SiteAdminProject[];
+  /**
+   * RevScope's fees on the account's affiliate payouts that aren't on its bill
+   * yet, by currency. Absent from servers older than the fee.
+   */
+  affiliate_fees_owed?: { currency: string; amount: number }[];
 };
 
 export type SiteAdminProject = {

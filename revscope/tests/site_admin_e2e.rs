@@ -378,6 +378,49 @@ async fn only_the_site_admin_sees_every_account() -> io::Result<()> {
 
 /// A server whose site admin account is a fresh signup. The account has to
 /// exist before the server that names it starts, so a first server signs it up.
+#[tokio::test]
+async fn the_admin_sees_affiliate_fees_an_account_owes_until_they_are_on_its_bill() -> io::Result<()>
+{
+    let (server, admin) = site_admin_server("site-admin-fees").await?;
+    let owner = sign_up(&server, "safeesowner").await?;
+    let conn = main_db(&server).await;
+    let fee = |amount: i64, currency: &'static str| {
+        let conn = &conn;
+        let account_id = owner.account_id.clone();
+        async move {
+            conn.query_one(
+                "INSERT INTO affiliate_payout_fees (account_id, fee, currency, description)
+                 VALUES ($1::text::uuid, $2, $3, 'Affiliate payout fee') RETURNING id",
+                &[&account_id, &amount, &currency],
+            )
+            .await
+            .expect("fee")
+            .get::<_, i64>(0)
+        }
+    };
+    let billed = fee(9_000, "USD").await;
+    fee(200, "USD").await;
+    fee(300, "USD").await;
+    fee(1_230, "EUR").await;
+    conn.execute(
+        "UPDATE affiliate_payout_fees SET invoice_item_id = 'ii_on_the_bill' WHERE id = $1",
+        &[&billed],
+    )
+    .await
+    .expect("billed");
+
+    let listed = find_account(&server, &admin.cookie, &owner.account_id).await?;
+    assert_eq!(
+        listed["affiliate_fees_owed"],
+        json!([
+            { "currency": "EUR", "amount": 1_230 },
+            { "currency": "USD", "amount": 500 },
+        ])
+    );
+    delete_accounts(&server, &[&owner.signup.account_name]).await;
+    Ok(())
+}
+
 async fn site_admin_server(label: &str) -> io::Result<(TestServer, SignedUp)> {
     let setup = TestServer::spawn(&format!("{label}-setup")).await?;
     let admin = sign_up(&setup, &label.replace('-', "")).await?;

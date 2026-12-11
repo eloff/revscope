@@ -57,6 +57,8 @@ export type AffiliatePayout = {
   /** Stripe's reason, when it refused the transfer. */
   error: string | null;
   created_at: number;
+  /** RevScope's fee, paid by the program's owner on top; sent only to them. */
+  fee?: number;
 };
 
 export type ProgramAffiliatesResponse = {
@@ -66,6 +68,8 @@ export type ProgramAffiliatesResponse = {
   commissions: AffiliateCommission[];
   /** The most recent, newest first. */
   payouts: AffiliatePayout[];
+  /** RevScope's fee on each payout, in basis points. */
+  payout_fee_bps: number;
 };
 
 export async function fetchProgramAffiliates(

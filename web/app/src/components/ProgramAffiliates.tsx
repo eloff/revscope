@@ -36,7 +36,10 @@ type PayoutResult = { ok: boolean; text: string };
 function describePayout(affiliate: ProgramAffiliate, payout: AffiliatePayout): PayoutResult {
   const amount = formatAffiliateAmount(payout.amount, payout.currency);
   if (payout.status === "paid") {
-    return { ok: true, text: `Paid ${amount} to ${affiliate.ref}.` };
+    const fee = payout.fee
+      ? ` You owe RevScope its fee of ${formatAffiliateAmount(payout.fee, payout.currency)} on top.`
+      : "";
+    return { ok: true, text: `Paid ${amount} to ${affiliate.ref}.${fee}` };
   }
   if (payout.status === "failed") {
     return {
@@ -88,6 +91,12 @@ export default function ProgramAffiliates(props: ProgramAffiliatesProps) {
             const money = (amount: number) => formatAffiliateAmount(amount, loaded().currency);
             return (
               <>
+                <Show when={loaded().payout_fee_bps > 0}>
+                  <p class={secondaryText}>
+                    Each payout adds RevScope's {formatRateBps(loaded().payout_fee_bps)} fee, which
+                    you owe on top of it. Affiliates get the full amount.
+                  </p>
+                </Show>
                 <Show
                   when={loaded().affiliates.length > 0}
                   fallback={

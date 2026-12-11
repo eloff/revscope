@@ -127,6 +127,10 @@ pub struct AffiliatePayout {
     pub error: Option<String>,
     /// Unix seconds.
     pub created_at: i64,
+    /// RevScope's fee on a paid payout, which the program's owner owes on top
+    /// of `amount`. Only the owner is sent it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fee: Option<i64>,
 }
 
 /// A purchase that earned commission, or a refund or chargeback that
@@ -180,6 +184,9 @@ pub struct ProgramAffiliatesResponse {
     pub commissions: Vec<AffiliateCommission>,
     /// The most recent, newest first.
     pub payouts: Vec<AffiliatePayout>,
+    /// RevScope's fee on each payout, in basis points.
+    #[serde(default)]
+    pub payout_fee_bps: i32,
 }
 
 /// `POST /v2/session/projects/{id}/affiliates/payouts`: pays the affiliate
