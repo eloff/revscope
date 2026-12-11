@@ -4,6 +4,7 @@
 //! handlers here read the input and call it with the grant the guard made.
 
 mod account;
+mod affiliates;
 mod campaigns;
 mod chat;
 mod dashboard;

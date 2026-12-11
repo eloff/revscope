@@ -1,3 +1,4 @@
+import type { AffiliateTerms } from "@revscope/web-shared/affiliateTerms";
 import { getApiBaseUrl } from "@revscope/web-shared/apiBaseUrl";
 import { projectApiPath, sessionApiPath } from "@revscope/web-shared/apiPaths";
 import { authRequestInit, fetchJson } from "@revscope/web-shared/apiRequest";
@@ -230,12 +231,33 @@ export function finishedSyncError(
   return integration.last_finished_sync_error ?? integration.last_sync_error;
 }
 
+/** A project's affiliate program, with its defaults until one is saved. */
+export type AffiliateProgramView = AffiliateTerms & {
+  enabled: boolean;
+  landing_url: string | null;
+  /** Masked secret key of the Stripe account that pays affiliates. */
+  stripe_secret_masked: string | null;
+  stripe_account_id: string | null;
+  /** That account's default currency, uppercase, which commissions are in. */
+  currency: string | null;
+  signup_url: string;
+};
+
+/** The whole program, written as sent; `stripe_secret` follows the integration key rules. */
+export type AffiliateProgramInput = AffiliateTerms & {
+  enabled: boolean;
+  landing_url: string | null;
+  stripe_secret?: string;
+};
+
 export type SettingsResponse = {
   timezone: string;
   payment_success_path: string | null;
   custom_domain: string | null;
   custom_domain_included: boolean;
   integrations: IntegrationView[];
+  /** Absent on self-hosted servers, which have no affiliate signup. */
+  affiliate_program?: AffiliateProgramView;
 };
 
 /**
@@ -255,6 +277,8 @@ export type SaveSettingsPayload = {
   payment_success_path?: string | null;
   custom_domain?: string | null;
   integrations: IntegrationSavePayload[];
+  /** Omitted keeps the program as it is. */
+  affiliate_program?: AffiliateProgramInput;
 };
 
 export async function fetchSettings(

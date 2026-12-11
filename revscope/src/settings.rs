@@ -41,12 +41,14 @@ pub(crate) fn get_settings(
         let custom_domain_included = project_includes_custom_domain(&conn, project_key).await?;
         let payment_success_path = load_payment_success_path(&conn, project_key).await?;
         let integrations = load_integrations(&conn, project_key).await?;
+        let affiliate_program = crate::affiliates::program_view(&conn, project_key).await?;
         Ok(SettingsResponse {
             timezone,
             payment_success_path,
             custom_domain,
             custom_domain_included,
             integrations,
+            affiliate_program,
         })
     })
 }
@@ -111,6 +113,18 @@ pub(crate) fn save_settings(
                 }
                 None => None,
             };
+            let affiliate_program = match request.affiliate_program {
+                Some(program) => Some(
+                    crate::affiliates::prepare_program(
+                        &server_context,
+                        &conn,
+                        project_key,
+                        program,
+                    )
+                    .await?,
+                ),
+                None => None,
+            };
             if let Some(timezone) = timezone {
                 conn.execute(
                     "INSERT INTO project_settings (project_id, timezone) VALUES ($1, $2)
@@ -147,6 +161,13 @@ pub(crate) fn save_settings(
             }
             for integration in &request.integrations {
                 upsert_integration(&conn, project_key, integration).await?;
+            }
+            // Applying checks the key again under the program's lock, so a payout
+            // or first commission landing since `prepare_program` can still refuse
+            // it after the fields above were saved. That takes two clicks inside
+            // one save, and saving again fixes it.
+            if let Some(program) = affiliate_program {
+                crate::affiliates::apply_program(&conn, project_key, program).await?;
             }
             Ok::<(), AuthError>(())
         })?;

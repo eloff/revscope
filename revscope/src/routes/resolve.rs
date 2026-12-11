@@ -92,6 +92,12 @@ pub(crate) enum ApiRoute {
     McpToken,
     McpRevoke,
     SiteAdminAccounts,
+    PublicAffiliateProgram,
+    ProgramAffiliates,
+    AffiliatePayouts,
+    AffiliateAccount,
+    AffiliateJoin,
+    AffiliatePayoutSetup,
 }
 
 /// The `/v2/{prefix}/…` segment, which names the family of credentials the
@@ -232,6 +238,7 @@ fn resolve_public_route<'a>(segments: &mut impl Iterator<Item = &'a str>) -> Opt
         (Some("webhooks"), Some("polar"), None) => Some(ApiRoute::PolarWebhook),
         #[cfg(feature = "billing")]
         (Some("webhooks"), Some("stripe"), None) => Some(ApiRoute::StripeWebhook),
+        (Some("affiliate-program"), None, _) => Some(ApiRoute::PublicAffiliateProgram),
         (Some("chat"), Some("status"), None) => Some(ApiRoute::ChatStatus),
         (Some("chat"), Some("demo-token"), None) => Some(ApiRoute::DemoChatToken),
         // Both OAuth endpoints an MCP client calls without a user present: it
@@ -275,6 +282,12 @@ fn resolve_session_route<'a>(
             (Some("revoke"), None) => ApiRoute::McpRevoke,
             _ => return None,
         },
+        "affiliate" => match (segments.next(), segments.next()) {
+            (None, _) => ApiRoute::AffiliateAccount,
+            (Some("join"), None) => ApiRoute::AffiliateJoin,
+            (Some("payout-setup"), None) => ApiRoute::AffiliatePayoutSetup,
+            _ => return None,
+        },
         "site-admin" => match (segments.next(), segments.next()) {
             (Some("accounts"), None) => ApiRoute::SiteAdminAccounts,
             _ => return None,
@@ -305,6 +318,8 @@ fn resolve_session_route<'a>(
                 ["ga-imports", "oauth-url"] => ApiRoute::GaImportOauthUrl,
                 ["ga-imports", "connect"] => ApiRoute::GaImportConnect,
                 ["ga-imports", "settings"] => ApiRoute::GaImportSettings,
+                ["affiliates"] => ApiRoute::ProgramAffiliates,
+                ["affiliates", "payouts"] => ApiRoute::AffiliatePayouts,
                 _ => return None,
             };
             return Some((route, Some(project_id)));

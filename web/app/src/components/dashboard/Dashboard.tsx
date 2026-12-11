@@ -3,7 +3,7 @@
 import { primaryButton } from "@revscope/web-shared/authFormStyles";
 import { useAuthState } from "@revscope/web-shared/authState";
 import LoginDialog from "@revscope/web-shared/LoginDialog";
-import { SELF_HOSTED } from "@revscope/web-shared/links";
+import { appPath, SELF_HOSTED } from "@revscope/web-shared/links";
 import {
   isDemoProjectId,
   type ProjectOption,
@@ -34,7 +34,16 @@ export default function Dashboard() {
     return user ? projectOptions(user.projects) : [];
   });
   const loadError = () =>
-    authUser() && projects().length === 0 ? "This account has no projects yet." : "";
+    authUser() && projects().length === 0 && !authUser()?.is_affiliate
+      ? "This account has no projects yet."
+      : "";
+
+  // An affiliate can sign up without a website, leaving nothing to chart here.
+  createEffect(() => {
+    if (authUser()?.is_affiliate && projects().length === 0) {
+      window.location.replace(appPath("/affiliate"));
+    }
+  });
 
   // Visitors without a session get the public demo project; there's nothing
   // else for them to look at. A self-hosted instance's demo project is empty,

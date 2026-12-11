@@ -260,6 +260,7 @@ fn me_response(server_context: &ServerContext, current_user: &MeSuccess) -> MeRe
         gravatar_url: current_user.gravatar_url.clone(),
         data_retention_months: current_user.user.retention_months,
         unpaid_subscription: current_user.unpaid_subscription.clone(),
+        is_affiliate: current_user.is_affiliate,
         api_token: None,
     }
 }

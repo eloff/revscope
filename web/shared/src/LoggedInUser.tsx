@@ -178,6 +178,15 @@ export default function LoggedInUser(props: LoggedInUserProps) {
                     Billing
                   </Menu.Item>
                 </Show>
+                <Show when={currentUser().is_affiliate}>
+                  <Menu.Item
+                    value="affiliate"
+                    class={menuItem}
+                    onSelect={() => window.location.assign(appPath("/affiliate"))}
+                  >
+                    Affiliate
+                  </Menu.Item>
+                </Show>
                 <Menu.Item
                   value="troubleshooting"
                   class={menuItem}

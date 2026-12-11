@@ -4,6 +4,7 @@ compile_error!("a self-hosted build has no billing; enable `billing` or `self-ho
 mod account_subscription;
 mod account_users;
 mod acme;
+mod affiliates;
 mod audience;
 mod auth;
 mod authorize;
@@ -112,6 +113,7 @@ mod visitors;
 mod web_ui;
 
 pub use acme::{AcmeConfig, prepare_acme, start_acme_task};
+pub use affiliates::{record_project_affiliate_commissions, start_affiliate_commission_task};
 pub use billing_guard::require_billing_when_configured;
 pub use connection_limit::raise_open_file_limit;
 pub use country_region::major_cities_for_country;

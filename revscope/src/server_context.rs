@@ -123,6 +123,8 @@ pub struct ServerContext {
     /// an import only the service account route.
     pub(crate) google_oauth: Option<GoogleOAuthClient>,
     pub(crate) ga_endpoints: GaEndpoints,
+    /// Where affiliate programs reach Stripe. Only tests point it elsewhere.
+    pub(crate) affiliate_stripe_api: String,
     /// Skip the demo overview JSON cache. Set from `REVSCOPE_DISABLE_OVERVIEW_CACHE`
     /// (`1`/`true`/`yes`) so benchmarks measure query time instead of cache hits.
     pub(crate) overview_cache_disabled: bool,
@@ -246,6 +248,7 @@ impl ServerContext {
             apple_sign_in: None,
             google_oauth: None,
             ga_endpoints: GaEndpoints::default(),
+            affiliate_stripe_api: crate::affiliates::STRIPE_API_BASE_URL.to_string(),
             overview_cache_disabled: false,
             require_cloudflare: false,
             trust_x_forwarded_for: false,
@@ -339,6 +342,13 @@ impl ServerContext {
             data_url: format!("{base_url}/data"),
             admin_url: format!("{base_url}/admin"),
         };
+    }
+
+    /// Sends affiliate programs' Stripe calls to `base_url`. Public only so the
+    /// integration tests can stub Stripe.
+    #[doc(hidden)]
+    pub fn use_affiliate_stripe_test_api(&mut self, base_url: &str) {
+        self.affiliate_stripe_api = base_url.trim_end_matches('/').to_string();
     }
 
     /// Wait up to [`REQUEST_SLOT_WAIT`] for an API/MCP concurrency slot, and

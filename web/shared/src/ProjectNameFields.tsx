@@ -1,6 +1,6 @@
 /// <reference types="solid-js" />
 
-import { createSignal } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { input, label } from "./AuthForm.css";
 import { MIN_ACCOUNT_NAME_LENGTH, WEBSITE_PATTERN } from "./authValidation";
 import { hint } from "./ProjectNameFields.css";
@@ -47,13 +47,20 @@ type ProjectNameFieldsProps = {
   state: ProjectNameState;
   /** Self-hosted signup only uses the website to suggest the name. */
   websiteRequired: boolean;
+  /**
+   * For a signup that needs no project, such as an affiliate's: the name is
+   * only required once a website is typed.
+   */
+  projectOptional?: boolean;
+  /** Shown under the website field. */
+  websiteHint?: string;
 };
 
 export default function ProjectNameFields(props: ProjectNameFieldsProps) {
   return (
     <>
       <label class={label} for="signup-website">
-        Website
+        {props.projectOptional ? "Website (optional)" : "Website"}
       </label>
       <input
         id="signup-website"
@@ -64,10 +71,16 @@ export default function ProjectNameFields(props: ProjectNameFieldsProps) {
         minLength={props.websiteRequired ? MIN_ACCOUNT_NAME_LENGTH : undefined}
         pattern={props.websiteRequired ? WEBSITE_PATTERN.source : undefined}
         placeholder="mywebsite.com"
+        aria-describedby={props.websiteHint ? "signup-website-hint" : undefined}
         class={input}
         value={props.state.website()}
         onInput={(event) => props.state.setWebsite(event.currentTarget.value)}
       />
+      <Show when={props.websiteHint}>
+        <p id="signup-website-hint" class={hint}>
+          {props.websiteHint}
+        </p>
+      </Show>
       <label class={label} for="signup-project-name">
         Project name
       </label>
@@ -78,7 +91,7 @@ export default function ProjectNameFields(props: ProjectNameFieldsProps) {
         autocomplete="off"
         autocapitalize="off"
         spellcheck={false}
-        required
+        required={!props.projectOptional || props.state.website().trim() !== ""}
         minLength={MIN_PROJECT_NAME_LENGTH}
         aria-describedby="signup-project-name-hint"
         class={input}

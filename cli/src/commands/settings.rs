@@ -32,6 +32,7 @@ pub fn set(context: &Context, args: &SetSettingsArgs) -> Result<Report> {
         payment_success_path: args.payment_success_path.clone().map(Some),
         custom_domain: args.custom_domain.clone().map(Some),
         integrations: Vec::new(),
+        affiliate_program: None,
     };
     let settings: SettingsResponse = context.client.post(&paths::settings(&project.id), &body)?;
     let note = timezone_note(args.timezone.as_deref(), Some(&settings.timezone));

@@ -589,6 +589,13 @@ fn minor_units_scale_by_the_currency_decimals() {
 }
 
 #[test]
+fn thousandths_round_down_to_whole_minor_units() {
+    assert_eq!(thousandths_to_minor_units(12_509, "USD"), 1_250);
+    assert_eq!(thousandths_to_minor_units(1_250_999, "JPY"), 1_250);
+    assert_eq!(thousandths_to_minor_units(1_251, "KWD"), 1_251);
+}
+
+#[test]
 fn currency_codes_fall_back_to_the_no_currency_code() {
     assert_eq!(currency_code("usd"), "USD");
     assert_eq!(currency_code(" eur "), "EUR");

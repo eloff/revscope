@@ -154,6 +154,16 @@ impl TestServer {
         .await
     }
 
+    /// Like [`Self::spawn_on_disk`], with affiliate programs' Stripe calls
+    /// sent to `base_url`.
+    #[allow(dead_code)]
+    pub async fn spawn_with_affiliate_stripe_api(label: &str, base_url: &str) -> io::Result<Self> {
+        Self::start_configured(label, true, |context| {
+            context.use_affiliate_stripe_test_api(base_url)
+        })
+        .await
+    }
+
     async fn start(label: &str, on_disk: bool) -> io::Result<Self> {
         Self::start_configured(label, on_disk, |_| {}).await
     }

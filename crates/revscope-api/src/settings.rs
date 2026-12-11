@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::affiliates::{AffiliateProgramInput, AffiliateProgramView};
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SettingsResponse {
     pub timezone: String,
@@ -12,6 +14,10 @@ pub struct SettingsResponse {
     #[serde(default)]
     pub custom_domain_included: bool,
     pub integrations: Vec<IntegrationView>,
+    /// The project's affiliate program, with its defaults until one is saved.
+    /// Absent on self-hosted servers, which have no signup for affiliates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub affiliate_program: Option<AffiliateProgramView>,
 }
 
 /// A stored integration with credentials masked for display.
@@ -67,6 +73,9 @@ pub struct SaveSettingsRequest {
     pub custom_domain: Option<Option<String>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub integrations: Vec<IntegrationInput>,
+    /// Absent keeps the program as it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub affiliate_program: Option<AffiliateProgramInput>,
 }
 
 /// Tells a field sent as `null`, which clears it, from an absent one, which keeps

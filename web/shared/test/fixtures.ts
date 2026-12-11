@@ -13,6 +13,7 @@ export function testSession(overrides: Partial<AuthSession> = {}): AuthSession {
     plan: "pro",
     is_admin: true,
     is_site_admin: false,
+    is_affiliate: false,
     account_confirmed: true,
     projects: { example_com: testProject("42", "America/New_York") },
     data_retention_months: null,

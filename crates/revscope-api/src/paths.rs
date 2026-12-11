@@ -16,6 +16,18 @@ pub const OAUTH_TOKEN: &str = "/v2/public/mcp/token";
 pub const OAUTH_METADATA: &str = "/.well-known/oauth-authorization-server";
 pub const ME: &str = "/v2/session/me";
 pub const PROJECTS: &str = "/v2/session/projects";
+/// The programs the signed-in account is an affiliate of.
+pub const AFFILIATE: &str = "/v2/session/affiliate";
+pub const AFFILIATE_JOIN: &str = "/v2/session/affiliate/join";
+pub const AFFILIATE_PAYOUT_SETUP: &str = "/v2/session/affiliate/payout-setup";
+
+pub fn public_affiliate_program(project_name: &str) -> String {
+    let query = serde_urlencoded::to_string(crate::affiliates::PublicAffiliateProgramQuery {
+        project: project_name.to_string(),
+    })
+    .expect("a flat struct always encodes");
+    format!("/v2/public/affiliate-program?{query}")
+}
 
 fn session_project(project_id: &str, rest: &str) -> String {
     format!("/v2/session/projects/{project_id}/{rest}")
@@ -23,6 +35,15 @@ fn session_project(project_id: &str, rest: &str) -> String {
 
 pub fn settings(project_id: &str) -> String {
     session_project(project_id, "settings")
+}
+
+/// A program's affiliates, as its owner sees them.
+pub fn affiliates(project_id: &str) -> String {
+    session_project(project_id, "affiliates")
+}
+
+pub fn affiliate_payouts(project_id: &str) -> String {
+    session_project(project_id, "affiliates/payouts")
 }
 
 pub fn install(project_id: &str) -> String {
@@ -95,6 +116,12 @@ pub fn all_routes() -> Vec<(&'static str, String)> {
         ("POST", OAUTH_TOKEN.to_string()),
         ("GET", ME.to_string()),
         ("POST", PROJECTS.to_string()),
+        ("GET", AFFILIATE.to_string()),
+        ("POST", AFFILIATE_JOIN.to_string()),
+        ("POST", AFFILIATE_PAYOUT_SETUP.to_string()),
+        ("GET", public_affiliate_program("acme")),
+        ("GET", affiliates(id)),
+        ("POST", affiliate_payouts(id)),
         ("GET", settings(id)),
         ("POST", settings(id)),
         ("GET", install(id)),

@@ -34,6 +34,14 @@ pub struct NewAccountRequest {
     /// IANA zone; missing or invalid values become UTC.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timezone: Option<String>,
+    /// The project name of the affiliate program the signup joins. The
+    /// account is then on the free plan, and `account_name` may be empty,
+    /// which creates no project.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub affiliate_program: Option<String>,
+    /// The ref the new affiliate chose, which their sales are matched on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub affiliate_ref: Option<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -124,6 +132,10 @@ pub struct MeResponse {
     /// account onto the free plan. Absent once a new subscription is paid for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unpaid_subscription: Option<UnpaidSubscription>,
+    /// An affiliate of some project's program, who has an Affiliate page.
+    /// Sent only when true.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_affiliate: bool,
     /// Only on a signup or login that asked for it, and only then: the server keeps
     /// just its hash. Send it as `Authorization: Bearer`. Revoked by logout, and by
     /// a password reset, like any other session.

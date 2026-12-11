@@ -267,7 +267,9 @@ fn integration_status(view: IntegrationView) -> IntegrationStatus {
 
 fn default_site_url(account_name: &str) -> String {
     let host = account_name.trim().trim_end_matches('/');
-    if host.is_empty() {
+    // An affiliate who signed up without a website has an account named
+    // after their email, which isn't a site.
+    if host.is_empty() || host.contains('@') {
         return String::new();
     }
     format!("https://{host}/")
@@ -727,6 +729,7 @@ mod tests {
     #[test]
     fn default_url_from_account_name() {
         assert_eq!(default_site_url("example.com"), "https://example.com/");
+        assert_eq!(default_site_url("ada@example.com"), "");
     }
 
     #[test]

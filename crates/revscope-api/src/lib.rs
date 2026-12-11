@@ -8,6 +8,7 @@
 //! (serde ignores unknown ones), and every enum a response carries has an `Unknown`
 //! variant. Removing or renaming a field breaks released clients.
 
+pub mod affiliates;
 pub mod auth;
 pub mod errors;
 pub mod ga_import;

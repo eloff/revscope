@@ -97,6 +97,20 @@ describe("LoggedInUser", () => {
     expect(screen.queryByRole("menuitem", { name: "Users" })).not.toBeInTheDocument();
   });
 
+  it("links affiliates to their affiliate page, and no one else", async () => {
+    signIn(testSession({ is_affiliate: true }));
+    const { unmount } = render(() => <LoggedInUser />);
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Affiliate" }));
+    expect(assign).toHaveBeenCalledWith("/affiliate");
+    unmount();
+
+    signIn(testSession());
+    render(() => <LoggedInUser />);
+    await openMenu();
+    expect(screen.queryByRole("menuitem", { name: "Affiliate" })).not.toBeInTheDocument();
+  });
+
   it("hides the dashboard link on the dashboard", async () => {
     stubLocation("/dashboard/pages");
     signIn();

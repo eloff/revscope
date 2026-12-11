@@ -30,6 +30,12 @@ import {
 } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { Portal } from "solid-js/web";
+import {
+  type AffiliateProgramForm,
+  buildProgramForm,
+  programChanged,
+  programInput,
+} from "../lib/affiliateProgramForm";
 import { isPlainLeftClick } from "../lib/plainClick";
 import {
   fetchSettings,
@@ -45,8 +51,10 @@ import {
   saveSettings,
   timezoneOptions,
 } from "../lib/settingsApi";
+import AffiliateProgramSettings from "./AffiliateProgramSettings";
 import { dangerButton, primaryButton, secondaryButton } from "./buttons.css";
 import GoogleAnalyticsImport from "./GoogleAnalyticsImport";
+import ProgramAffiliates from "./ProgramAffiliates";
 import { content as selectContent, item as selectItem } from "./ProjectSelect.css";
 import ServiceAccountSteps, { ExternalLink } from "./ServiceAccountSteps";
 import {
@@ -90,6 +98,7 @@ import {
 import SettingsDangerZone from "./SettingsDangerZone";
 
 const SEARCH_CONSOLE: IntegrationType = "google_search_console";
+const AFFILIATES_TAB = "affiliates";
 
 type SecretFieldState = {
   value: string;
@@ -110,6 +119,8 @@ type FormState = {
   payment_success_path: string;
   custom_domain: string;
   integrations: Record<IntegrationType, IntegrationFormState>;
+  /** Null on self-hosted servers, which have no affiliate programs. */
+  affiliate_program: AffiliateProgramForm | null;
 };
 
 const EMPTY_RESPONSE: SettingsResponse = {
@@ -148,6 +159,9 @@ function buildForm(response: SettingsResponse): FormState {
     payment_success_path: response.payment_success_path ?? "",
     custom_domain: response.custom_domain ?? "",
     integrations,
+    affiliate_program: response.affiliate_program
+      ? buildProgramForm(response.affiliate_program)
+      : null,
   };
 }
 
@@ -217,8 +231,13 @@ export default function Settings() {
     setForm(reconcile(buildForm(response)));
     setSearchConsoleKey("");
     setSearchConsoleKeyError("");
+    if (!response.affiliate_program && activeTab() === AFFILIATES_TAB) {
+      setActiveTab(INTEGRATION_TYPES[0]);
+    }
   };
-  const [activeTab, setActiveTab] = createSignal<IntegrationType>(INTEGRATION_TYPES[0]);
+  const [activeTab, setActiveTab] = createSignal<IntegrationType | typeof AFFILIATES_TAB>(
+    INTEGRATION_TYPES[0],
+  );
   const [loading, setLoading] = createSignal(true);
   const [loadError, setLoadError] = createSignal("");
   const [saving, setSaving] = createSignal(false);
@@ -282,7 +301,8 @@ export default function Settings() {
     }
   };
 
-  const buildPayload = (): SaveSettingsPayload => {
+  /** The save request, or a message naming the affiliate program field to fix. */
+  const buildPayload = (): SaveSettingsPayload | string => {
     const integrations: IntegrationSavePayload[] = INTEGRATION_TYPES.map((type) => {
       const state = form.integrations[type];
       return {
@@ -292,6 +312,14 @@ export default function Settings() {
         secret: secretPayload(state.secret),
       };
     });
+    const program = form.affiliate_program;
+    const affiliateProgram =
+      program && loaded.affiliate_program && programChanged(program, loaded.affiliate_program)
+        ? programInput(program)
+        : undefined;
+    if (typeof affiliateProgram === "string") {
+      return affiliateProgram;
+    }
     return {
       timezone: form.timezone,
       ...(form.payment_success_path !== loaded.payment_success_path && {
@@ -301,6 +329,7 @@ export default function Settings() {
         custom_domain: emptyToNull(form.custom_domain),
       }),
       integrations,
+      ...(affiliateProgram && { affiliate_program: affiliateProgram }),
     };
   };
 
@@ -310,11 +339,18 @@ export default function Settings() {
     if (!user || !project) {
       return false;
     }
+    const payload = buildPayload();
+    if (typeof payload === "string") {
+      setActiveTab(AFFILIATES_TAB);
+      setStatusSuccessMessage("");
+      setStatusErrorMessage(payload);
+      return false;
+    }
     setSaving(true);
     setStatusErrorMessage("");
     setStatusSuccessMessage("");
     try {
-      const response = await saveSettings(user, project, buildPayload());
+      const response = await saveSettings(user, project, payload);
       showResponse(response);
       patchProjectTimezone(project, response.timezone || "UTC");
       setDirty(false);
@@ -837,7 +873,9 @@ export default function Settings() {
                 </p>
                 <Tabs.Root
                   value={activeTab()}
-                  onValueChange={(details) => setActiveTab(details.value as IntegrationType)}
+                  onValueChange={(details) =>
+                    setActiveTab(details.value as IntegrationType | typeof AFFILIATES_TAB)
+                  }
                   class={tabsRoot}
                 >
                   <Tabs.List class={tabList}>
@@ -851,6 +889,16 @@ export default function Settings() {
                         </Tabs.Trigger>
                       )}
                     </For>
+                    <Show when={form.affiliate_program}>
+                      {(program) => (
+                        <Tabs.Trigger value={AFFILIATES_TAB} class={tabTrigger}>
+                          Affiliates
+                          <Show when={program().saved.enabled}>
+                            <span class={tabConnected}>Enabled</span>
+                          </Show>
+                        </Tabs.Trigger>
+                      )}
+                    </Show>
                   </Tabs.List>
                   <For each={INTEGRATION_TYPES}>
                     {(type) => (
@@ -866,6 +914,34 @@ export default function Settings() {
                       </Tabs.Content>
                     )}
                   </For>
+                  <Show when={form.affiliate_program}>
+                    {(program) => (
+                      <Tabs.Content value={AFFILIATES_TAB}>
+                        <AffiliateProgramSettings
+                          program={program()}
+                          onChange={(patch) => {
+                            setForm("affiliate_program", (current) =>
+                              current ? { ...current, ...patch } : current,
+                            );
+                            markDirty();
+                          }}
+                        />
+                        <Show when={activeTab() === AFFILIATES_TAB && authUser()}>
+                          {(user) => (
+                            <Show when={projectId()} keyed>
+                              {(id) => (
+                                <ProgramAffiliates
+                                  session={user()}
+                                  projectId={id}
+                                  canPayOut={Boolean(user().is_admin)}
+                                />
+                              )}
+                            </Show>
+                          )}
+                        </Show>
+                      </Tabs.Content>
+                    )}
+                  </Show>
                 </Tabs.Root>
               </section>
 

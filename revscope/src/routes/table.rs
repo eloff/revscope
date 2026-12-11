@@ -16,8 +16,8 @@ use crate::authorize::{
 use super::query::QueryCaller;
 use super::request::{ApiRequest, RouteResult};
 use super::{
-    ApiRoute, PathPrefix, account, campaigns, chat, dashboard, download, funnels, ga_import,
-    id_token_sign_in, mcp, project_admin, query, sign_in_providers, site_admin,
+    ApiRoute, PathPrefix, account, affiliates, campaigns, chat, dashboard, download, funnels,
+    ga_import, id_token_sign_in, mcp, project_admin, query, sign_in_providers, site_admin,
 };
 #[cfg(feature = "billing")]
 use crate::billing::{routes as billing, webhook_routes as webhooks};
@@ -186,6 +186,13 @@ pub(super) fn methods(route: ApiRoute) -> Methods {
             ("GET", SiteAdmin(site_admin::accounts)),
             ("DELETE", SiteAdmin(site_admin::delete_account)),
         ],
+        ApiRoute::PublicAffiliateProgram => &[("GET", Public(affiliates::public_program))],
+        ApiRoute::ProgramAffiliates => &[("GET", OwnProject(affiliates::program_affiliates))],
+        // Money leaves the owner's Stripe, so only their admins send it.
+        ApiRoute::AffiliatePayouts => &[("POST", AdminProjectWrite(affiliates::pay_affiliate))],
+        ApiRoute::AffiliateAccount => &[("GET", Account(affiliates::affiliate_account))],
+        ApiRoute::AffiliateJoin => &[("POST", Admin(affiliates::join_program))],
+        ApiRoute::AffiliatePayoutSetup => &[("POST", Admin(affiliates::payout_setup))],
         ApiRoute::Mcp => &[],
     }
 }
@@ -205,6 +212,7 @@ mod tests {
         "/v2/public/auth/verify-email",
         "/v2/public/chat/status",
         "/v2/public/chat/demo-token",
+        "/v2/public/affiliate-program",
         "/v2/public/mcp/register",
         "/v2/public/mcp/token",
         "/v2/public/webhooks/polar",
@@ -222,6 +230,9 @@ mod tests {
         "/v2/session/mcp/authorize",
         "/v2/session/mcp/revoke",
         "/v2/session/site-admin/accounts",
+        "/v2/session/affiliate",
+        "/v2/session/affiliate/join",
+        "/v2/session/affiliate/payout-setup",
         "/v2/session/projects",
         "/v2/session/projects/1",
         "/v2/session/projects/1/settings",
@@ -239,6 +250,8 @@ mod tests {
         "/v2/session/projects/1/ga-imports/oauth-url",
         "/v2/session/projects/1/ga-imports/connect",
         "/v2/session/projects/1/ga-imports/settings",
+        "/v2/session/projects/1/affiliates",
+        "/v2/session/projects/1/affiliates/payouts",
         "/v2/read/projects/1/imported-coverage",
         "/v2/read/projects/1/overview",
         "/v2/read/projects/1/conversions",
@@ -340,6 +353,7 @@ mod tests {
             "POST /v2/public/auth/verify-email",
             "GET /v2/public/chat/status",
             "POST /v2/public/chat/demo-token",
+            "GET /v2/public/affiliate-program",
             "POST /v2/public/mcp/register",
             "POST /v2/public/mcp/token",
         ];

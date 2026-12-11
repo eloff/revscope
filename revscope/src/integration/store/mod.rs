@@ -188,13 +188,22 @@ pub(super) fn subscription_interval(
 /// Converts a provider amount in a currency's minor unit to thousandths of the
 /// currency unit, which is how `payments.amount` and `subscriptions.plan_amount`
 /// are stored.
-pub(super) fn minor_units_to_thousandths(amount: i64, currency: &str) -> i64 {
-    let multiplier = match minor_unit_decimals(currency) {
+pub(crate) fn minor_units_to_thousandths(amount: i64, currency: &str) -> i64 {
+    amount.saturating_mul(thousandths_per_minor_unit(currency))
+}
+
+/// The reverse of [`minor_units_to_thousandths`], for amounts we send a
+/// provider. Rounds toward zero, so it never sends more than `thousandths`.
+pub(crate) fn thousandths_to_minor_units(thousandths: i64, currency: &str) -> i64 {
+    thousandths / thousandths_per_minor_unit(currency)
+}
+
+fn thousandths_per_minor_unit(currency: &str) -> i64 {
+    match minor_unit_decimals(currency) {
         0 => 1000,
         3 => 1,
         _ => 10,
-    };
-    amount.saturating_mul(multiplier)
+    }
 }
 
 fn minor_unit_decimals(currency: &str) -> u8 {

@@ -21,6 +21,7 @@ export const APP_PATH_PREFIXES = [
   "/embed",
   "/settings",
   "/troubleshooting",
+  "/affiliate",
   "/reset-password",
   "/verify-email",
   "/oauth/",

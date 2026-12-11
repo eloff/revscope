@@ -640,6 +640,7 @@ mod tests {
             custom_domain: None,
             custom_domain_included: true,
             integrations: vec![view(None, None, None), view(None, Some("***"), None)],
+            affiliate_program: None,
         };
         assert_eq!(connected(settings).len(), 1);
     }

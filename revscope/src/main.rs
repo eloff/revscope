@@ -121,6 +121,7 @@ async fn async_main() -> io::Result<()> {
     revscope::start_integration_sync_task(server_context.clone());
     revscope::start_ga_import_task(server_context.clone());
     revscope::start_main_db_cleanup_task(server_context.clone());
+    revscope::start_affiliate_commission_task(server_context.clone());
     revscope::start_download_snapshot_cleanup_task(server_context.clone());
     revscope::start_project_db_sweep_task(server_context.clone(), previous_pids);
 

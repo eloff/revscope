@@ -108,6 +108,13 @@ describe("parseAuthSession", () => {
     expect(parseAuthSession(plain)?.is_site_admin).toBe(false);
   });
 
+  it("reads the affiliate flag, which the server sends only when true", async () => {
+    const { parseAuthSession } = await loadAuthState();
+    expect(parseAuthSession(testSession({ is_affiliate: true }))?.is_affiliate).toBe(true);
+    const { is_affiliate: _, ...plain } = testSession();
+    expect(parseAuthSession(plain)?.is_affiliate).toBe(false);
+  });
+
   it.each([
     ["null", null],
     ["a string", "user"],

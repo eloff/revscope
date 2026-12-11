@@ -13,6 +13,7 @@ mod stripe;
 mod sync;
 
 pub(crate) use shopify::{INVALID_SHOP_DOMAIN, myshopify_host};
+pub(crate) use store::{minor_units_to_thousandths, thousandths_to_minor_units};
 pub use sync::start_integration_sync_task;
 pub(crate) use sync::{ensure_project_cached, sleep_or_shutdown};
 

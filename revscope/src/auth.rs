@@ -114,15 +114,21 @@ pub(crate) struct MeSuccess {
     /// What the account owes for a subscription that ended unpaid. Only admins
     /// see it, since only they can pay it.
     pub(crate) unpaid_subscription: Option<revscope_api::auth::UnpaidSubscription>,
+    /// Whether the account is an affiliate of any program.
+    pub(crate) is_affiliate: bool,
 }
 
 /// A signup the user can fix in the form and that wrote nothing: a field the
-/// server rejected, or a project name that's taken. Neither uses up one of the
-/// address's signups.
+/// server rejected, or a project name or affiliate ref that's taken. Neither
+/// uses up one of the address's signups. A ref refused for being in a site's
+/// traffic does, so that answer can't be used to search that traffic freely.
 pub(crate) fn is_fixable_signup_error(error: &AuthError) -> bool {
     match error {
         AuthError::InvalidRequest(_) => true,
-        AuthError::Conflict(message) => *message == crate::projects::PROJECT_NAME_TAKEN,
+        AuthError::Conflict(message) => {
+            *message == crate::projects::PROJECT_NAME_TAKEN
+                || *message == crate::affiliates::REF_TAKEN
+        }
         _ => false,
     }
 }
@@ -1029,12 +1035,21 @@ pub(crate) async fn me(
     };
     #[cfg(not(feature = "billing"))]
     let unpaid_subscription = None;
+    let is_affiliate = conn
+        .query_opt(
+            "SELECT 1 FROM affiliates WHERE account_id = $1::text::uuid LIMIT 1",
+            &[&user.account_id],
+        )
+        .await
+        .map_err(map_query_error)?
+        .is_some();
 
     Ok(MeSuccess {
         gravatar_url: gravatar_url(user.email.as_str()),
         user,
         projects,
         unpaid_subscription,
+        is_affiliate,
     })
 }
 

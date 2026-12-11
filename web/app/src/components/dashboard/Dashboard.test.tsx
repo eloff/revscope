@@ -160,6 +160,17 @@ describe("Dashboard", () => {
     expect(await screen.findByText("This account has no projects yet.")).toBeInTheDocument();
   });
 
+  it("sends an affiliate with no projects to their affiliate page", async () => {
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    stubLocation("/dashboard");
+    signIn(testSession({ projects: {}, is_affiliate: true }));
+    render(() => <Dashboard />);
+    await vi.waitFor(() => expect(window.location.replace).toHaveBeenCalledWith("/affiliate"));
+    expect(screen.queryByText("This account has no projects yet.")).not.toBeInTheDocument();
+  });
+
   it("switches project from the account menu and drops the old project's deep link", async () => {
     signIn(testSession({ projects: { a_com: testProject("7"), b_com: testProject("8") } }));
     setSelectedProjectId("7");

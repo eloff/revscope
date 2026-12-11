@@ -22,7 +22,8 @@
     "./browserTimezone": "./src/browserTimezone.ts",
     "./projectName": "./src/projectName.ts",
     "./ProjectNameFields": "./src/ProjectNameFields.tsx",
-    "./subscriptionLabels": "./src/subscriptionLabels.ts"
+    "./subscriptionLabels": "./src/subscriptionLabels.ts",
+    "./affiliateTerms": "./src/affiliateTerms.ts"
   },
   "dependencies": {
     "@ark-ui/solid": "^5.39.3",
