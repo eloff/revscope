@@ -653,7 +653,7 @@ pub(crate) fn check_quota(
 
     if allowance == Allowance::NotIncluded {
         return Err(QuotaError::Exceeded(
-            "AI-powered insights are not included in your plan; upgrade to a paid plan to use them"
+            "AI-powered insights are not included in your plan; start or upgrade a paid plan to use them"
                 .to_string(),
         ));
     }
@@ -711,8 +711,7 @@ pub(crate) fn check_demo_guest_quota(
     }
     if tokens_lifetime >= DEMO_GUEST_TOKEN_BUDGET {
         return Err(QuotaError::Exceeded(
-            "this demo has reached its AI usage limit; sign up for a free account to keep asking"
-                .to_string(),
+            "this demo has reached its AI usage limit; sign up to keep asking".to_string(),
         ));
     }
     Ok(())

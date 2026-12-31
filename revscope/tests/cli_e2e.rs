@@ -220,6 +220,13 @@ async fn an_agent_signs_up_with_no_password_and_works_from_the_stored_token() ->
     run.assert_ok();
     assert!(run.stdout.contains("Created the account"), "{}", run.stdout);
     assert!(run.stdout.contains("password-reset"), "{}", run.stdout);
+    // Without the billing module, signups get a complimentary plan with no trial to start.
+    assert_eq!(
+        run.stdout.contains("https://revscope.co/billing"),
+        cfg!(feature = "billing"),
+        "{}",
+        run.stdout
+    );
     assert!(
         run.stdout.contains("stay off until") && run.stdout.contains(&email),
         "{}",
@@ -715,7 +722,7 @@ async fn settings_and_the_install_snippet_reflect_the_server() -> io::Result<()>
 }
 
 #[tokio::test]
-async fn the_free_plan_is_held_to_one_project_and_names_are_checked() -> io::Result<()> {
+async fn a_signup_is_held_to_one_project_and_names_are_checked() -> io::Result<()> {
     let server = TestServer::spawn_on_disk("cli-projects").await?;
     let cli = Cli::new(&server);
     let account = cli.signup("cli-projects").await;

@@ -293,8 +293,8 @@ async fn a_google_signup_counts_as_confirmed() -> io::Result<()> {
                 "id_token": token,
                 "signup": {
                     "account_name": signup.account_name,
-                    "plan": "free",
-                    "events": "",
+                    "plan": "starter",
+                    "events": "20k",
                     "billing": "monthly",
                 },
             })

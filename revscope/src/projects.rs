@@ -115,8 +115,8 @@ pub(crate) fn new_project_name(
     Ok(name)
 }
 
-/// Plans that may hold more than one project. Starter and free are sold as
-/// "1 website"; keep the plans in sync with `planAllowsMultipleProjects` in
+/// Plans that may hold more than one project. Starter is sold as
+/// "1 website", and free, which isn't sold, gets no more; keep the plans in sync with `planAllowsMultipleProjects` in
 /// web/shared/src/projectSelection.ts and the tiers in web/site pricing.ts.
 pub(crate) fn plan_allows_multiple_projects(plan: &str, subscription_status: Option<&str>) -> bool {
     matches!(

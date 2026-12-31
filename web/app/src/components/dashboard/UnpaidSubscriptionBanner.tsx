@@ -10,19 +10,19 @@ import { banner, bannerText, payLink } from "./UnpaidSubscriptionBanner.css";
 
 type UnpaidSubscriptionBannerProps = {
   unpaid: UnpaidSubscription | null | undefined;
-  /** What the free plan shows, in months back from today. */
+  /** What the account shows without a subscription, in months back from today. */
   retentionMonths: number | null | undefined;
 };
 
-/** Says the account was moved onto the free plan for want of payment, and links to paying. */
+/** Says the subscription ended for want of payment, and links to paying. */
 export default function UnpaidSubscriptionBanner(props: UnpaidSubscriptionBannerProps) {
   return (
     <Show when={props.unpaid}>
       {(unpaid) => (
         <div class={banner} role="status">
           <p class={bannerText}>
-            Your {unpaidPlanLabel(unpaid())} subscription wasn't paid for, so this account moved to
-            the Free plan on {formatDate(unpaid().ended_at)}.
+            Your {unpaidPlanLabel(unpaid())} subscription wasn't paid for, so it ended on{" "}
+            {formatDate(unpaid().ended_at)}.
             <Show when={props.retentionMonths}>
               {(months) => (
                 <>

@@ -74,13 +74,13 @@ export function forgetSignInProviders(): void {
 
 /**
  * Logs in with a Google or Apple ID token, or, given the new account's fields,
- * signs up when the sign-in has no account yet. Saves and answers the session;
- * throws the server's message on failure.
+ * signs up when the sign-in has no account yet. Saves and answers the session,
+ * and whether the account is new; throws the server's message on failure.
  */
 export async function signInWithIdToken(
   signIn: IdTokenSignIn,
   signup?: Record<string, string>,
-): Promise<AuthSession> {
+): Promise<{ session: AuthSession; signedUp: boolean }> {
   let response: Response;
   try {
     // `credentials` so the browser keeps the session cookie the API sets.
@@ -99,10 +99,11 @@ export async function signInWithIdToken(
     throw new Error("Unable to reach the server.");
   }
   const fallback = signup ? "Unable to sign up." : "Unable to log in.";
-  const session = parseAuthSession(await readJson<unknown>(response, fallback));
+  const payload = await readJson<{ signed_up?: boolean }>(response, fallback);
+  const session = parseAuthSession(payload);
   if (!session) {
     throw new Error(fallback);
   }
   saveAuthSession(session);
-  return session;
+  return { session, signedUp: payload.signed_up === true };
 }

@@ -19,7 +19,7 @@ From a checkout: `cargo install --path cli`.
 ## Quick start
 
 ```sh
-# Create a free account and its first project. This signs you in.
+# Create an account and its first project. This signs you in.
 revscope signup --name "Dana Example" --email dana@example.com \
   --website https://shop.example.com
 
@@ -43,12 +43,12 @@ revscope query "SELECT p.path, COUNT(*) AS views
 
 | Command | What it does |
 | --- | --- |
-| `signup` | Creates a free-plan account and its first project, and signs in. |
+| `signup` | Creates an account on the Starter plan and its first project, and signs in. |
 | `login` | Signs in through a browser, or with `--email` and a password. |
 | `logout` | Revokes the credential on the server and forgets it here. |
 | `whoami` | Shows the signed-in user and their projects. |
 | `password-reset` | Emails a link for setting the account's password. |
-| `projects list`, `create` | Lists projects, or adds one, named after its website or `--project-name`. The free and Starter plans allow one. |
+| `projects list`, `create` | Lists projects, or adds one, named after its website or `--project-name`. The Starter plan allows one. |
 | `settings show`, `set` | Time zone, payment success path, and custom domain (Starter plans and up). |
 | `install snippet` | Prints the tracker snippet, pointing at this project's server. |
 | `install status` | Recent events, including those not saved yet, and integration sync status. |
@@ -128,7 +128,7 @@ or `--api-url`. Plain `http://` is refused except to a loopback address, so a cr
 
 ## Limits
 
-- `signup` creates free-plan accounts. Paid plans go through checkout on the site.
+- `signup` creates accounts on the Starter plan, whose free trial starts once the account's owner adds a payment method at <https://revscope.co/billing>. Other plans are chosen there too.
 - The CLI doesn't change your site's code. `install snippet` prints what to add.
 - Credentials are saved without being tried. Syncs run on a schedule, and a changed credential is due on the next pass, so `integrations connect --wait 300` waits for one to finish. A sync with the old credential doesn't count, but the wait can run out if another integration's sync is ahead of it.
 - `query` offsets stop at 5000, so narrow a larger result with `WHERE`.

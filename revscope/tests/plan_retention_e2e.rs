@@ -37,7 +37,7 @@ async fn free_account(server: &TestServer) -> io::Result<Account> {
                 "account_name": format!("{slug}.example"),
                 "email": email,
                 "password": PASSWORD,
-                "plan": "free",
+                "plan": "starter",
                 "events": "20k",
                 "billing": "monthly",
             })

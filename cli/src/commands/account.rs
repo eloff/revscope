@@ -14,8 +14,11 @@ use crate::context::Context;
 use crate::error::{CliError, Exit, Result};
 use crate::output::{Render, Report, table};
 
-/// Every CLI signup is on the free plan; paid plans go through checkout.
-const SIGNUP_PLAN: &str = "free";
+/// The cheapest plan. The account's owner can pick another one, or more events, when
+/// they start the trial, which takes payment details and so a browser.
+const SIGNUP_PLAN: &str = "starter";
+const SIGNUP_EVENTS: &str = "20k";
+const SIGNUP_BILLING: &str = "monthly";
 const PASSWORD_ENV: &str = "REVSCOPE_PASSWORD";
 
 pub fn signup(context: &mut Context, args: &SignupArgs) -> Result<Report> {
@@ -32,6 +35,8 @@ pub fn signup(context: &mut Context, args: &SignupArgs) -> Result<Report> {
             account_name: args.website.clone(),
             project_name: args.project_name.clone(),
             plan: SIGNUP_PLAN.to_string(),
+            events: SIGNUP_EVENTS.to_string(),
+            billing: SIGNUP_BILLING.to_string(),
             timezone: args.timezone.clone(),
             ..NewAccountRequest::default()
         },
@@ -62,6 +67,13 @@ pub fn signup(context: &mut Context, args: &SignupArgs) -> Result<Report> {
             "The account has no password yet. To open the dashboard, its owner can run `revscope password-reset --email {}`.",
             args.email
         ));
+    }
+    // A server without RevScope's billing puts every signup on a plan of its own.
+    if me.plan == SIGNUP_PLAN {
+        notes.push(
+            "The plan's free trial hasn't started. To start it, the account's owner adds a payment method at https://revscope.co/billing."
+                .to_string(),
+        );
     }
     Report::of(&SignedIn {
         me,

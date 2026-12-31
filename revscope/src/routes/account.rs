@@ -53,6 +53,7 @@ pub(super) fn signup(request: &ApiRequest) -> RouteResult {
         request,
         outcome.map(|success| (success, PASSWORD_LOGIN_METHOD)),
         issue_token,
+        false,
     ))
 }
 
@@ -74,6 +75,7 @@ pub(super) fn login(request: &ApiRequest) -> RouteResult {
         request,
         outcome.map(|success| (success, PASSWORD_LOGIN_METHOD)),
         issue_token,
+        false,
     ))
 }
 
@@ -184,11 +186,13 @@ fn ok_or_auth_error(outcome: Result<(), AuthError>, context: &str) -> RouteResul
 /// `/v2/session/me`, so a client that just authenticated never has to follow up
 /// with a second request to learn who it is. The session id itself stays in the
 /// `HttpOnly` cookie and out of the body, unless the caller asked for an API
-/// token, which it then holds in place of a cookie.
+/// token, which it then holds in place of a cookie. `signed_up` is for a route
+/// that may either sign up or log in, see [`MeResponse::signed_up`].
 pub(super) fn session_auth_response(
     request: &ApiRequest,
     outcome: Result<(AuthSuccess, &'static str), AuthError>,
     issue_token: bool,
+    signed_up: bool,
 ) -> Response {
     let (success, login_method) = match outcome {
         Ok(success) => success,
@@ -211,6 +215,7 @@ pub(super) fn session_auth_response(
         Ok((current_user, api_token)) => {
             let mut body = me_response(&request.server_context, &current_user);
             body.api_token = api_token;
+            body.signed_up = signed_up;
             let body =
                 serde_json::to_string(&body).expect("a response of strings always serializes");
             if issue_token {
@@ -261,6 +266,7 @@ fn me_response(server_context: &ServerContext, current_user: &MeSuccess) -> MeRe
         data_retention_months: current_user.user.retention_months,
         unpaid_subscription: current_user.unpaid_subscription.clone(),
         is_affiliate: current_user.is_affiliate,
+        signed_up: false,
         api_token: None,
     }
 }

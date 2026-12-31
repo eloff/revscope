@@ -1,7 +1,8 @@
 //! Signup on revscope.co: each signup is a new account and project for the
 //! signer's website, on the plan they chose. An affiliate's signup joins their
-//! program on the free plan, and may have no website and so no project. Compiled out of self-hosted builds,
-//! where signup joins the instance's shared account instead (see `self_hosted.rs`).
+//! program on the free plan, which isn't sold, and may have no website and so no
+//! project. Compiled out of self-hosted builds, where signup joins the instance's
+//! shared account instead (see `self_hosted.rs`).
 //! A build without the private `billing` module gives every signup a
 //! complimentary account.
 
@@ -16,7 +17,7 @@ use crate::auth::{
     timezone_for_signup,
 };
 #[cfg(feature = "billing")]
-use crate::billing::plans::signup_terms;
+use crate::billing::plans::{FREE_TERMS, signup_terms};
 use crate::db::main::Connection;
 use crate::db::project::{delete_project_database, parse_uuid_key};
 use crate::db::{insert_project, open_main_database_write};
@@ -33,9 +34,10 @@ fn signup_terms(_account: &NewAccountRequest) -> Result<PlanTerms, AuthError> {
     Ok(PlanTerms::COMPLIMENTARY)
 }
 
+#[cfg(not(feature = "billing"))]
+const FREE_TERMS: PlanTerms = PlanTerms::COMPLIMENTARY;
+
 const MIN_ACCOUNT_NAME_LENGTH: usize = 5;
-/// The plan every affiliate signs up on.
-const AFFILIATE_PLAN: &str = "free";
 const ACCOUNT_FOR_WEBSITE_EXISTS: &str = "An account with this website already exists.";
 const ACCOUNT_FOR_EMAIL_EXISTS: &str = "An account with this email already exists.";
 /// A name taken between the pre-check and the project insert. Its own message,
@@ -86,10 +88,7 @@ fn validated_account(account: &NewAccountRequest) -> Result<ValidatedAccount<'_>
     // An affiliate starts free whatever plan the form named, and upgrades
     // from billing like anyone else once they use the analytics.
     let terms = if affiliate.is_some() {
-        signup_terms(&NewAccountRequest {
-            plan: AFFILIATE_PLAN.to_string(),
-            ..account.clone()
-        })?
+        FREE_TERMS
     } else {
         signup_terms(account)?
     };

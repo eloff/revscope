@@ -10,6 +10,7 @@ use super::request::{ApiRequest, RouteResult};
 
 pub(super) fn id_token_sign_in(request: &ApiRequest) -> RouteResult {
     check_ip(request, |limits| &limits.login_ip)?;
+    let mut signed_up = false;
     let outcome = match serde_json::from_slice::<IdTokenRequest>(request.body) {
         Ok(payload) => {
             let may_sign_up = payload.signup.is_some();
@@ -32,9 +33,12 @@ pub(super) fn id_token_sign_in(request: &ApiRequest) -> RouteResult {
                     .signup_ip
                     .refund(&ip_key(ip));
             }
-            outcome.map(|signed_in| (signed_in.success, signed_in.provider))
+            outcome.map(|signed_in| {
+                signed_up = signed_in.signed_up;
+                (signed_in.success, signed_in.provider)
+            })
         }
         Err(_) => Err(AuthError::InvalidRequest("invalid sign-in payload")),
     };
-    Ok(session_auth_response(request, outcome, false))
+    Ok(session_auth_response(request, outcome, false, signed_up))
 }

@@ -248,8 +248,8 @@ async fn a_reset_link_proves_the_email_so_a_provider_can_join_the_password_user(
                 "id_token": workspace_id_token(&subject, &account.email),
                 "signup": {
                     "account_name": format!("other-{}", account.account_name),
-                    "plan": "free",
-                    "events": "",
+                    "plan": "starter",
+                    "events": "20k",
                     "billing": "monthly",
                 },
             })
@@ -292,8 +292,8 @@ async fn forgot_password_adds_a_password_to_a_google_user() -> io::Result<()> {
                 "id_token": token,
                 "signup": {
                     "account_name": account_name,
-                    "plan": "free",
-                    "events": "",
+                    "plan": "starter",
+                    "events": "20k",
                     "billing": "monthly",
                 },
             })

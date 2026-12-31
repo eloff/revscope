@@ -18,7 +18,7 @@ describe("UnpaidSubscriptionBanner", () => {
     expect(status.textContent).toContain(
       `Growth (${new Intl.NumberFormat().format(1_000_000)} events / month)`,
     );
-    expect(status.textContent).toContain("moved to the Free plan");
+    expect(status.textContent).toContain("so it ended on");
     expect(status.textContent).toContain("last 3 months");
     const pay = screen.getByRole("link", { name: /Pay .*172\.00 for a month to restore it/ });
     expect(pay.getAttribute("href")).toBe("/billing");

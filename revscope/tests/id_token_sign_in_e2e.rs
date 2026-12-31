@@ -30,8 +30,8 @@ fn unique_slug(tag: &str) -> String {
 fn signup_fields(website: &str) -> Value {
     json!({
         "account_name": website,
-        "plan": "free",
-        "events": "",
+        "plan": "starter",
+        "events": "20k",
         "billing": "monthly",
         "timezone": "Europe/London",
     })
@@ -104,11 +104,12 @@ async fn google_signs_up_then_logs_in_to_the_same_user() -> io::Result<()> {
     assert_eq!(body["email"], json!(email));
     // Without the private billing module every hosted signup is complimentary.
     let expected_plan = if cfg!(feature = "billing") {
-        "free"
+        "starter"
     } else {
         "enterprise"
     };
     assert_eq!(body["plan"], json!(expected_plan));
+    assert_eq!(body["signed_up"], json!(true));
     let user_id = body["user_id"].as_str().expect("user id").to_owned();
     let project = body["projects"]
         .as_object()
@@ -147,7 +148,9 @@ async fn google_signs_up_then_logs_in_to_the_same_user() -> io::Result<()> {
         )
         .await?;
     assert_eq!(response.status_code(), 200, "{}", response.body_str());
-    assert_eq!(response.json::<Value>()["user_id"], json!(user_id));
+    let again = response.json::<Value>();
+    assert_eq!(again["user_id"], json!(user_id));
+    assert!(again.get("signed_up").is_none(), "{again}");
 
     delete_account(&server, &website).await;
     Ok(())
@@ -169,7 +172,9 @@ async fn a_sign_in_never_takes_over_a_user_who_has_not_proved_their_email() -> i
                 "account_name": website,
                 "email": email.to_uppercase(),
                 "password": "a-long-enough-password",
-                "plan": "free",
+                "plan": "starter",
+                "events": "20k",
+                "billing": "monthly",
             })
             .to_string(),
             &[],

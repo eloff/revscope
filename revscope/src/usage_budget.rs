@@ -4,7 +4,8 @@
 //! records its usage in its own table and adds that table's cost to the month's
 //! spend in [`allowance`].
 //!
-//! Free and Founder & Friends accounts get no allowance. Starter gets a flat
+//! Free and Founder & Friends accounts get no allowance, and nor does a paid plan
+//! nobody is paying for, such as one whose checkout was never finished. Starter gets a flat
 //! $1.20. Other plans get 40% of `actual_price_cents` or $10, whichever is
 //! larger, except that an account that came through a trial gets $5 until its
 //! first real payment. A self-hosted instance pays its providers itself, so it
@@ -14,6 +15,8 @@ use tokio_postgres::types::ToSql;
 
 use crate::auth::AuthError;
 use crate::db::main::Connection;
+use crate::plan_retention::RETENTION_STATUS_SQL;
+use crate::projects::plan_includes_paid_features;
 
 /// Spend is counted in millionths of a cent, because one AI token costs far
 /// less than a cent.
@@ -65,7 +68,8 @@ pub(crate) async fn allowance(conn: &Connection, account_id: &str) -> Result<All
                  FROM chat_usage
                  WHERE account_id = a.id
                    AND created_at >= date_trunc('month', NOW())
-             ) * {AI_TOKEN_MICROCENTS}
+             ) * {AI_TOKEN_MICROCENTS},
+             {RETENTION_STATUS_SQL}
          FROM accounts a
          INNER JOIN account_subscriptions sub
             ON sub.account_id = a.id AND sub.ended_at IS NULL
@@ -78,6 +82,9 @@ pub(crate) async fn allowance(conn: &Connection, account_id: &str) -> Result<All
     let actual_price_cents: i32 = row.get(1);
     let trial_unpaid: bool = row.get(2);
     let spent_microcents: i64 = row.get(3);
+    if !plan_includes_paid_features(&plan_type, row.get(4)) {
+        return Ok(Allowance::NotIncluded);
+    }
     let Some(allowance_cents) =
         monthly_allowance_cents(&plan_type, actual_price_cents, trial_unpaid)
     else {
@@ -90,7 +97,7 @@ pub(crate) async fn allowance(conn: &Connection, account_id: &str) -> Result<All
 }
 
 /// The plan's monthly allowance in cents, or `None` when it has none.
-/// Complimentary accounts on paid plans (price 0) still get the $10 floor.
+/// Enterprise accounts that aren't charged (price 0) still get the $10 floor.
 fn monthly_allowance_cents(
     plan_type: &str,
     actual_price_cents: i32,
@@ -135,8 +142,9 @@ pub(crate) async fn insert_metered_account(
     .expect("set trial end");
     conn.execute(
         "INSERT INTO account_subscriptions (
-            account_id, plan_type, billing_period, regular_price_cents, actual_price_cents
-         ) VALUES ($1::text::uuid, $2::text::plan_type, 'monthly', 900, 900)",
+            account_id, plan_type, billing_period, regular_price_cents, actual_price_cents,
+            subscription_status
+         ) VALUES ($1::text::uuid, $2::text::plan_type, 'monthly', 900, 900, 'active')",
         &[&account_id, &plan_type],
     )
     .await
@@ -269,5 +277,45 @@ mod tests {
         assert!(!allowance_left(Some("-7 days"), Some((900, true, "refunded"))).await);
         // The invoice that starts a trial.
         assert!(!allowance_left(Some("-7 days"), Some((0, true, "paid"))).await);
+    }
+
+    #[cfg(not(feature = "self-hosted"))]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_paid_plan_nobody_is_paying_for_has_no_allowance() {
+        let tag = "allowance_unpaid";
+        let (_server_context, conn) = crate::test_utils::main_test_db(tag).await;
+        let (account_id, _) = insert_metered_account(&conn, tag, "growth", None, None).await;
+        let mut seen = Vec::new();
+        // The last is cancelled but paid for a while yet.
+        for (status, paid_for) in [
+            (None, None),
+            (Some("canceled"), Some("-1 day")),
+            (Some("canceled"), Some("1 day")),
+        ] {
+            conn.execute(
+                "UPDATE account_subscriptions
+                 SET subscription_status = $2,
+                     current_period_end = NOW() + $3::text::interval
+                 WHERE account_id = $1::text::uuid",
+                &[&account_id, &status, &paid_for],
+            )
+            .await
+            .expect("set status");
+            seen.push(allowance(&conn, &account_id).await.expect("read allowance"));
+        }
+        conn.execute(
+            "DELETE FROM accounts WHERE id = $1::text::uuid",
+            &[&account_id],
+        )
+        .await
+        .expect("delete account");
+        assert_eq!(
+            seen,
+            [
+                Allowance::NotIncluded,
+                Allowance::NotIncluded,
+                Allowance::Available
+            ]
+        );
     }
 }

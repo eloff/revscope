@@ -51,6 +51,18 @@ async fn a_question_runs_sql_streams_the_answer_and_is_replayable() -> io::Resul
     let account = signup(&server, "chat").await?;
     let cookie = format!("rr_session={}", account.session_id);
     let auth = [("Cookie", cookie.as_str())];
+    // Ask AI waits for a trial or a payment, which a signup alone doesn't start.
+    revscope::db::open_main_database_write(server.context.clone())
+        .await
+        .expect("open main database")
+        .execute(
+            "UPDATE account_subscriptions SET subscription_status = 'trialing'
+             WHERE ended_at IS NULL
+               AND account_id = (SELECT account_id FROM projects WHERE id = $1)",
+            &[&account.project_id],
+        )
+        .await
+        .expect("start the trial");
 
     for (index, path) in ["/pricing", "/signup"].into_iter().enumerate() {
         let hit = TrackHit::pageview(&account.project_name, path, &page_id(index as u8 + 1));

@@ -56,7 +56,8 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Create a free-plan account and its first project, and sign in to it.
+    /// Create an account on the Starter plan and its first project, and sign in to it. The
+    /// plan's free trial starts once the account's owner adds a payment method on the site.
     Signup(SignupArgs),
     /// Sign in to an existing account.
     Login(LoginArgs),
@@ -148,7 +149,7 @@ pub struct PasswordResetArgs {
 pub enum ProjectsCommand {
     /// List the projects on the account.
     List,
-    /// Create a project for another website. The free plan allows one.
+    /// Create a project for another website. The Starter plan allows one.
     Create(CreateProjectArgs),
 }
 

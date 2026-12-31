@@ -541,8 +541,7 @@ struct Affiliate {
 }
 
 async fn sign_up_owner(server: &TestServer, tag: &str) -> io::Result<Owner> {
-    let mut signup = NewSignup::new(tag);
-    signup.plan = "free".to_string();
+    let signup = NewSignup::new(tag);
     let response = server.post_json(SIGNUP_PATH, &signup.body(), &[]).await?;
     assert_eq!(response.status_code(), 200, "{}", response.body_str());
     let cookie = session_cookie(&response);

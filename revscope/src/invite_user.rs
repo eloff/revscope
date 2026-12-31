@@ -7,7 +7,7 @@
 //! emailed when MailChannels is configured, and always returned so the
 //! inviter can share it.
 //!
-//! The free plan is sold as one team member, so inviting needs a paid plan in
+//! An account without a subscription is one team member, so inviting needs a paid plan in
 //! good standing.
 
 use std::sync::Arc;

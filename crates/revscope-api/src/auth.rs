@@ -25,17 +25,17 @@ pub struct NewAccountRequest {
     /// The plan chosen. Read only by builds with the private billing module.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub plan: String,
-    /// The event volume chosen. The free plan ignores it.
+    /// The event volume chosen.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub events: String,
-    /// The billing period chosen. The free plan ignores it.
+    /// The billing period chosen.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub billing: String,
     /// IANA zone; missing or invalid values become UTC.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timezone: Option<String>,
     /// The project name of the affiliate program the signup joins. The
-    /// account is then on the free plan, and `account_name` may be empty,
+    /// account is then on the free plan, which isn't sold, and `account_name` may be empty,
     /// which creates no project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub affiliate_program: Option<String>,
@@ -136,6 +136,10 @@ pub struct MeResponse {
     /// Sent only when true.
     #[serde(default, skip_serializing_if = "is_false")]
     pub is_affiliate: bool,
+    /// This sign-in with Google or Apple made the account, rather than finding
+    /// one the identity already had. Sent only when true.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub signed_up: bool,
     /// Only on a signup or login that asked for it, and only then: the server keeps
     /// just its hash. Send it as `Authorization: Bearer`. Revoked by logout, and by
     /// a password reset, like any other session.
@@ -204,14 +208,14 @@ mod tests {
             password: "x".into(),
             account: NewAccountRequest {
                 account_name: "example.com".into(),
-                plan: "free".into(),
+                plan: "starter".into(),
                 ..NewAccountRequest::default()
             },
             issue_token: false,
         };
         let wire = serde_json::to_value(&signup).unwrap();
         assert_eq!(wire["account_name"], "example.com");
-        assert_eq!(wire["plan"], "free");
+        assert_eq!(wire["plan"], "starter");
         assert!(wire.get("events").is_none());
         assert!(wire.get("issue_token").is_none());
     }
