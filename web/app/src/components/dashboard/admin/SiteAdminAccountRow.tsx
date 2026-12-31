@@ -38,7 +38,7 @@ type SiteAdminAccountRowProps = {
   onDeleted: () => void;
 };
 
-const PROVIDER_NAMES: Record<string, string> = { stripe: "Stripe", polar: "Polar" };
+const PROVIDER_NAMES: Record<string, string> = { stripe: "Stripe" };
 
 function dateLabel(prefix: string, epochSeconds: number | null): string | null {
   return epochSeconds === null ? null : `${prefix} ${formatDate(epochSeconds)}`;

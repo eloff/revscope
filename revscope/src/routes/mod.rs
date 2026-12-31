@@ -49,7 +49,6 @@ pub(crate) fn handle_api_route(
     parsed: &ParsedRequest<'_>,
     body: &[u8],
     client_ip: Option<IpAddr>,
-    forwarded_headers_trusted: bool,
     server_context: Arc<ServerContext>,
 ) -> Response {
     let request = ApiRequest {
@@ -57,7 +56,6 @@ pub(crate) fn handle_api_route(
         parsed,
         body,
         client_ip,
-        forwarded_headers_trusted,
         server_context,
     };
     let methods = table::methods(resolved.route);

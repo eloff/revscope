@@ -337,15 +337,8 @@ pub(crate) struct ParsedRequest<'a> {
     /// Raw `CF-IPCountry` header. Call [`trusted_cf_ipcountry`] before using it
     /// for geo or consent; a direct client can forge the header.
     pub(crate) cf_ipcountry: Option<&'a str>,
-    /// Standard Webhooks signing headers, sent by Polar on every delivery.
-    /// Parsed in every build, but only the billing webhooks read them.
-    #[cfg_attr(not(feature = "billing"), allow(dead_code))]
-    pub(crate) webhook_id: Option<&'a str>,
-    #[cfg_attr(not(feature = "billing"), allow(dead_code))]
-    pub(crate) webhook_timestamp: Option<&'a str>,
-    #[cfg_attr(not(feature = "billing"), allow(dead_code))]
-    pub(crate) webhook_signature: Option<&'a str>,
-    /// Stripe's `Stripe-Signature` header (`t=…,v1=…`).
+    /// Stripe's `Stripe-Signature` header (`t=…,v1=…`). Parsed in every build, but
+    /// only the billing webhook reads it.
     #[cfg_attr(not(feature = "billing"), allow(dead_code))]
     pub(crate) stripe_signature: Option<&'a str>,
     /// True when the request's `Connection` header includes `close`.
@@ -390,9 +383,6 @@ pub(crate) fn parse_request_head(request: &[u8]) -> Option<ParsedRequest<'_>> {
     let mut x_forwarded_for = None;
     let mut x_forwarded_for_last = None;
     let mut x_real_ip = None;
-    let mut webhook_id = None;
-    let mut webhook_timestamp = None;
-    let mut webhook_signature = None;
     let mut stripe_signature = None;
     let mut connection_close = false;
 
@@ -471,21 +461,6 @@ pub(crate) fn parse_request_head(request: &[u8]) -> Option<ParsedRequest<'_>> {
                 if !trimmed.is_empty() {
                     x_real_ip = Some(trimmed);
                 }
-            } else if name.eq_ignore_ascii_case("webhook-id") {
-                let trimmed = value.trim();
-                if !trimmed.is_empty() {
-                    webhook_id = Some(trimmed);
-                }
-            } else if name.eq_ignore_ascii_case("webhook-timestamp") {
-                let trimmed = value.trim();
-                if !trimmed.is_empty() {
-                    webhook_timestamp = Some(trimmed);
-                }
-            } else if name.eq_ignore_ascii_case("webhook-signature") {
-                let trimmed = value.trim();
-                if !trimmed.is_empty() {
-                    webhook_signature = Some(trimmed);
-                }
             } else if name.eq_ignore_ascii_case("stripe-signature") {
                 let trimmed = value.trim();
                 if !trimmed.is_empty() {
@@ -522,9 +497,6 @@ pub(crate) fn parse_request_head(request: &[u8]) -> Option<ParsedRequest<'_>> {
         client_ip,
         x_forwarded_for_last,
         cf_ipcountry,
-        webhook_id,
-        webhook_timestamp,
-        webhook_signature,
         stripe_signature,
         connection_close,
     })

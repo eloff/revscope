@@ -193,10 +193,9 @@ async fn an_account_a_provider_may_still_charge_is_kept() -> io::Result<()> {
         .await
     };
     let set_open_status = async |status: &str| {
-        // A Stripe customer that moved to Polar keeps its Stripe customer id.
         conn.execute(
             "UPDATE account_subscriptions
-             SET stripe_customer_id = 'cus_test', polar_subscription_id = 'polar_sub_test',
+             SET stripe_customer_id = 'cus_test', stripe_subscription_id = 'sub_open_test',
                  subscription_status = $2
              WHERE account_id = $1::text::uuid AND ended_at IS NULL",
             &[&customer.account_id, &status],
@@ -223,12 +222,12 @@ async fn an_account_a_provider_may_still_charge_is_kept() -> io::Result<()> {
         "{listed}"
     );
     assert!(!database.exists(), "listing created {}", database.display());
-    assert_eq!(listed["subscription"]["provider"], json!("polar"));
+    assert_eq!(listed["subscription"]["provider"], json!("stripe"));
     assert_eq!(
         listed["subscription"]["subscription_id"],
-        json!("polar_sub_test")
+        json!("sub_open_test")
     );
-    assert_eq!(listed["subscription"]["customer_id"], Value::Null);
+    assert_eq!(listed["subscription"]["customer_id"], json!("cus_test"));
     let refused = try_delete().await?;
     assert_eq!(refused.status_code(), 409, "{}", refused.body_str());
 

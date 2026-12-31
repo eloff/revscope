@@ -75,7 +75,7 @@ struct Subscription {
     /// Unix seconds when these terms started.
     started_at: i64,
     trial_ends_at: Option<i64>,
-    /// `stripe` or `polar`; `None` for a plan nobody pays a provider for.
+    /// `stripe`; `None` when the period has no Stripe subscription.
     provider: Option<&'static str>,
     customer_id: Option<String>,
     subscription_id: Option<String>,
@@ -169,8 +169,6 @@ pub(crate) fn list_accounts(
                     EXTRACT(EPOCH FROM sub.started_at)::bigint,
                     sub.stripe_customer_id,
                     sub.stripe_subscription_id,
-                    sub.polar_customer_id,
-                    sub.polar_subscription_id,
                     sub.subscription_status,
                     EXTRACT(EPOCH FROM sub.current_period_end)::bigint
                  FROM accounts a
@@ -335,18 +333,10 @@ fn recent_totals(
 /// The open period from a [`list_accounts`] row, starting at column 3.
 fn subscription(row: &tokio_postgres::Row) -> Option<Subscription> {
     let plan: Option<String> = row.get(4);
-    let stripe_customer_id: Option<String> = row.get(11);
-    let stripe_subscription_id: Option<String> = row.get(12);
-    let polar_customer_id: Option<String> = row.get(13);
-    let polar_subscription_id: Option<String> = row.get(14);
-    // Customer ids carry over into every later period, so an account that moved
-    // provider holds both; its subscription id says which one bills it now.
-    let (provider, customer_id, subscription_id) =
-        match (stripe_subscription_id, polar_subscription_id) {
-            (Some(id), _) => (Some("stripe"), stripe_customer_id, Some(id)),
-            (None, Some(id)) => (Some("polar"), polar_customer_id, Some(id)),
-            (None, None) => (None, None, None),
-        };
+    // The customer id carries over into every later period, so only the
+    // subscription id says Stripe bills this one.
+    let subscription_id: Option<String> = row.get(12);
+    let billed = subscription_id.is_some();
     Some(Subscription {
         plan: plan?,
         trial_ends_at: row.get(3),
@@ -356,11 +346,11 @@ fn subscription(row: &tokio_postgres::Row) -> Option<Subscription> {
         discount_ends_at: row.get(8),
         events_monthly_limit: row.get(9),
         started_at: row.get(10),
-        provider,
-        customer_id,
+        provider: billed.then_some("stripe"),
+        customer_id: row.get::<_, Option<String>>(11).filter(|_| billed),
         subscription_id,
-        status: row.get(15),
-        current_period_end: row.get(16),
+        status: row.get(13),
+        current_period_end: row.get(14),
     })
 }
 

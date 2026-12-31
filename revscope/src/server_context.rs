@@ -169,10 +169,6 @@ impl ServerContext {
     pub fn new(data_dir: impl Into<PathBuf>) -> Self {
         let mut context = Self::new_on_disk(data_dir);
         context.cors_origins = CorsOrigins::from_env();
-        #[cfg(feature = "billing")]
-        {
-            context.billing = crate::billing::BillingState::from_env();
-        }
         context.require_cloudflare = env_flag("REVSCOPE_REQUIRE_CLOUDFLARE");
         context.trust_x_forwarded_for = env_flag("REVSCOPE_TRUST_X_FORWARDED_FOR");
         context.hsts_hosts = HstsHosts::from_env();

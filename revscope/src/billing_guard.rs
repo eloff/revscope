@@ -1,14 +1,9 @@
 /// revscope.co's billing settings, read only by the private billing module.
-const BILLING_ENV_VARS: &[&str] = &[
-    "POLAR_CHECKOUT_KEY",
-    "POLAR_WEBHOOK_SECRET",
-    "STRIPE_SECRET_KEY",
-    "STRIPE_WEBHOOK_SECRET",
-];
+const BILLING_ENV_VARS: &[&str] = &["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"];
 
 /// Refuses a hosted build without the `billing` feature when billing is
 /// configured, since it would give every signup a free, unlimited account and
-/// 404 the providers' webhooks. A self-hosted build never bills, and these
+/// 404 Stripe's webhooks. A self-hosted build never bills, and these
 /// generic names may reach it from an env file shared with other services.
 pub fn require_billing_when_configured() -> Result<(), String> {
     if cfg!(any(feature = "billing", feature = "self-hosted")) {

@@ -625,14 +625,7 @@ async fn serve_requests<S: AsyncRead + AsyncWrite + Unpin>(
                                     "request already parsed successfully in the async stage",
                                 );
                                 let body = request_body(&raw_owned).unwrap_or(&[]);
-                                handle_api_route(
-                                    route,
-                                    &parsed,
-                                    body,
-                                    client_ip,
-                                    headers_trusted,
-                                    blocking_context,
-                                )
+                                handle_api_route(route, &parsed, body, client_ip, blocking_context)
                             });
                         blocking.await.unwrap_or_else(|join_error| {
                             // Panic integration already reported the panic; avoid a duplicate

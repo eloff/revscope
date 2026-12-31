@@ -131,8 +131,6 @@ pub(crate) mod tests {
         pub(crate) discount_ends_at: Option<i64>,
         pub(crate) stripe_customer_id: Option<String>,
         pub(crate) stripe_subscription_id: Option<String>,
-        pub(crate) polar_customer_id: Option<String>,
-        pub(crate) polar_subscription_id: Option<String>,
         pub(crate) subscription_status: Option<String>,
         pub(crate) current_period_end: Option<i64>,
         pub(crate) started_at: i64,
@@ -145,7 +143,6 @@ pub(crate) mod tests {
                     regular_price_cents, actual_price_cents,
                     EXTRACT(EPOCH FROM discount_ends_at)::bigint,
                     stripe_customer_id, stripe_subscription_id,
-                    polar_customer_id, polar_subscription_id,
                     subscription_status,
                     EXTRACT(EPOCH FROM current_period_end)::bigint,
                     (EXTRACT(EPOCH FROM started_at) * 1000000)::bigint,
@@ -168,12 +165,10 @@ pub(crate) mod tests {
             discount_ends_at: row.get(6),
             stripe_customer_id: row.get(7),
             stripe_subscription_id: row.get(8),
-            polar_customer_id: row.get(9),
-            polar_subscription_id: row.get(10),
-            subscription_status: row.get(11),
-            current_period_end: row.get(12),
-            started_at: row.get(13),
-            ended_at: row.get(14),
+            subscription_status: row.get(9),
+            current_period_end: row.get(10),
+            started_at: row.get(11),
+            ended_at: row.get(12),
         })
         .collect()
     }

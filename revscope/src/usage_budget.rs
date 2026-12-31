@@ -144,7 +144,7 @@ pub(crate) async fn insert_metered_account(
     if let Some((cents, paid, status)) = order {
         conn.execute(
             "INSERT INTO account_orders (
-                polar_order_id, account_id, status, paid, total_amount_cents, currency, created_at
+                provider_order_id, account_id, status, paid, total_amount_cents, currency, created_at
              ) VALUES ($1, $1::text::uuid, $4, $2, $3, 'usd', NOW())",
             &[&account_id, &paid, &cents, &status],
         )

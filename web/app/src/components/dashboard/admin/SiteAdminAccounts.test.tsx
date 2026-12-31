@@ -172,7 +172,7 @@ describe("SiteAdminAccounts", () => {
     mockApi(
       "delete",
       ACCOUNTS,
-      { error: "This account has a Stripe or Polar subscription that hasn't been canceled." },
+      { error: "This account has a Stripe subscription that hasn't been canceled." },
       409,
     );
     renderAccounts();

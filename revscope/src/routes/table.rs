@@ -101,8 +101,6 @@ pub(super) fn methods(route: ApiRoute) -> Methods {
         #[cfg(feature = "billing")]
         ApiRoute::PlanChangePreview => &[("POST", Admin(billing::plan_change_preview))],
         #[cfg(feature = "billing")]
-        ApiRoute::PolarWebhook => &[("POST", Public(webhooks::polar))],
-        #[cfg(feature = "billing")]
         ApiRoute::StripeWebhook => &[("POST", Public(webhooks::stripe))],
         ApiRoute::Overview => &[("GET", Read(dashboard::overview))],
         ApiRoute::Conversions => &[("GET", Read(dashboard::conversions))],
@@ -215,7 +213,6 @@ mod tests {
         "/v2/public/affiliate-program",
         "/v2/public/mcp/register",
         "/v2/public/mcp/token",
-        "/v2/public/webhooks/polar",
         "/v2/public/webhooks/stripe",
         "/v2/session/me",
         "/v2/session/me/verify-email",
@@ -358,10 +355,7 @@ mod tests {
             "POST /v2/public/mcp/token",
         ];
         if cfg!(feature = "billing") {
-            expected.extend([
-                "POST /v2/public/webhooks/polar",
-                "POST /v2/public/webhooks/stripe",
-            ]);
+            expected.push("POST /v2/public/webhooks/stripe");
         }
         assert_eq!(public, expected);
     }

@@ -27,8 +27,6 @@ pub(crate) struct ApiRequest<'a> {
     pub(crate) parsed: &'a ParsedRequest<'a>,
     pub(crate) body: &'a [u8],
     pub(crate) client_ip: Option<IpAddr>,
-    #[cfg_attr(not(feature = "billing"), allow(dead_code))]
-    pub(crate) forwarded_headers_trusted: bool,
     pub(crate) server_context: Arc<ServerContext>,
 }
 

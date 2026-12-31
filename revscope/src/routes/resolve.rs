@@ -23,8 +23,6 @@ pub(crate) enum ApiRoute {
     #[cfg(feature = "billing")]
     Checkout,
     #[cfg(feature = "billing")]
-    PolarWebhook,
-    #[cfg(feature = "billing")]
     StripeWebhook,
     Overview,
     Conversions,
@@ -234,8 +232,6 @@ fn resolve_public_route<'a>(segments: &mut impl Iterator<Item = &'a str>) -> Opt
         (Some("auth"), Some("verify-email"), None) => Some(ApiRoute::VerifyEmail),
         (Some("auth"), Some("id-token"), None) => Some(ApiRoute::IdTokenSignIn),
         (Some("auth"), Some("providers"), None) => Some(ApiRoute::SignInProviders),
-        #[cfg(feature = "billing")]
-        (Some("webhooks"), Some("polar"), None) => Some(ApiRoute::PolarWebhook),
         #[cfg(feature = "billing")]
         (Some("webhooks"), Some("stripe"), None) => Some(ApiRoute::StripeWebhook),
         (Some("affiliate-program"), None, _) => Some(ApiRoute::PublicAffiliateProgram),
@@ -493,11 +489,6 @@ mod tests {
                 PathPrefix::Public,
                 None
             ))
-        );
-        #[cfg(feature = "billing")]
-        assert_eq!(
-            resolve_api_route("/v2/public/webhooks/polar"),
-            Some(resolved(ApiRoute::PolarWebhook, PathPrefix::Public, None))
         );
         #[cfg(feature = "billing")]
         assert_eq!(
@@ -770,7 +761,6 @@ mod tests {
     #[cfg(not(feature = "billing"))]
     fn builds_without_billing_have_no_billing_routes() {
         for path in [
-            "/v2/public/webhooks/polar",
             "/v2/public/webhooks/stripe",
             "/v2/session/checkout",
             "/v2/session/billing",
@@ -803,7 +793,7 @@ mod tests {
         assert_eq!(resolve_api_route("/v2/api/overview"), None);
         assert_eq!(resolve_api_route("/v2/api/query"), None);
         assert_eq!(resolve_api_route("/v2/auth/login"), None);
-        assert_eq!(resolve_api_route("/v2/webhooks/polar"), None);
+        assert_eq!(resolve_api_route("/v2/webhooks/stripe"), None);
         assert_eq!(resolve_api_route("/v2/read/projects/abc/overview"), None);
         assert_eq!(resolve_api_route("/v2/read/projects/1/unknown"), None);
         assert_eq!(resolve_api_route("/v2/read/projects/1/chat/unknown"), None);

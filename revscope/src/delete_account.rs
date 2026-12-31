@@ -30,7 +30,7 @@ use crate::uuid_text::{format_uuid, parse_hyphenated_uuid};
 const NO_SUCH_ACCOUNT: &str = "no such account";
 const DELETE_OWN_ACCOUNT: &str = "You can't delete the account you're signed in to.";
 const DELETE_DEMO: &str = "This account holds the public demo, so it can't be deleted.";
-const LIVE_SUBSCRIPTION: &str = "Stripe or Polar may still charge this account. Cancel its subscription with the provider first, so they don't keep charging for an account that's gone.";
+const LIVE_SUBSCRIPTION: &str = "Stripe may still charge this account. Cancel its subscription in Stripe first, so it doesn't keep charging for an account that's gone.";
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct DeleteAccountRequest {
@@ -159,10 +159,10 @@ pub(crate) fn delete_account(
     })
 }
 
-/// Whether a provider may still charge the account: its current period has a
+/// Whether Stripe may still charge the account: its current period has a
 /// subscription that isn't canceled (a status we can't place counts as live),
-/// or an earlier one ended unpaid and the billing sweep hasn't yet stopped its
-/// provider collecting. Deleting the account would also delete the row that
+/// or an earlier one ended unpaid and the billing sweep hasn't yet stopped
+/// Stripe collecting. Deleting the account would also delete the row that
 /// sweep retries from. Locks the periods it reads, so a webhook can't change
 /// one between this check and the delete; it can't see a period inserted
 /// after its statement began.
@@ -173,7 +173,7 @@ async fn has_live_subscription(
     let rows = conn
         .query(
             "SELECT ended_at IS NULL, ended_unpaid, subscription_status,
-                    stripe_subscription_id IS NOT NULL OR polar_subscription_id IS NOT NULL
+                    stripe_subscription_id IS NOT NULL
              FROM account_subscriptions
              WHERE account_id = $1::text::uuid
              FOR UPDATE",

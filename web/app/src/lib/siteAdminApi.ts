@@ -16,7 +16,7 @@ export type SiteAdminSubscription = {
   events_monthly_limit: number | null;
   started_at: number;
   trial_ends_at: number | null;
-  /** `stripe` or `polar`; null when no provider bills it. */
+  /** `stripe`; null when it has no Stripe subscription. */
   provider: string | null;
   customer_id: string | null;
   subscription_id: string | null;

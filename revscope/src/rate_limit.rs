@@ -52,7 +52,7 @@ impl Rate {
 const LOGIN_PER_IP: Rate = Rate::new(20, 15);
 const LOGIN_PER_EMAIL: Rate = Rate::new(10, 60);
 const SIGNUP_PER_IP: Rate = Rate::new(5, 5 * 60);
-/// Every try is a call to Stripe or Polar, and only a typo needs a second one.
+/// Every try is a call to Stripe, and only a typo needs a second one.
 #[cfg(feature = "billing")]
 const PROMO_CODE_PER_IP: Rate = Rate::new(10, 60);
 const FORGOT_PASSWORD_PER_IP: Rate = Rate::new(5, 2 * 60);

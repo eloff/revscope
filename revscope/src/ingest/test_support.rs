@@ -40,9 +40,6 @@ pub(super) fn sample_parsed_request() -> ParsedRequest<'static> {
         client_ip: None,
         x_forwarded_for_last: None,
         cf_ipcountry: None,
-        webhook_id: None,
-        webhook_timestamp: None,
-        webhook_signature: None,
         stripe_signature: None,
         connection_close: false,
     }

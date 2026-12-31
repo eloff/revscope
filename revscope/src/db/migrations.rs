@@ -774,6 +774,89 @@ mod tests {
         drop_schema(&client, &schema).await;
     }
 
+    #[tokio::test]
+    async fn polar_ids_are_dropped_only_once_polar_bills_nobody() {
+        let schema = scratch_schema("polar");
+        let client = scratch_connection(&schema).await;
+        let available = main_migrations().expect("main migrations");
+        let drop_polar = available
+            .iter()
+            .position(|migration| migration.name.contains("drop_polar_billing"))
+            .expect("migration that drops the polar ids");
+        apply_main_migration_list(&client, &available[..drop_polar])
+            .await
+            .expect("apply the migrations before it");
+        client
+            .batch_execute(
+                "INSERT INTO accounts (name) VALUES ('polar.example');
+                 INSERT INTO account_subscriptions (
+                    account_id, plan_type, billing_period, regular_price_cents,
+                    actual_price_cents, polar_subscription_id, subscription_status
+                 )
+                 SELECT id, 'growth', 'monthly', 4900, 4900, 'polar_sub', 'active'
+                 FROM accounts WHERE name = 'polar.example';",
+            )
+            .await
+            .expect("subscribe an account on polar");
+
+        for live in [
+            "subscription_status = 'active'",
+            "subscription_status = 'trialing'",
+            "subscription_status = 'past_due'",
+            "subscription_status = 'unpaid'",
+            "subscription_status = 'incomplete'",
+            "subscription_status = NULL",
+            "subscription_status = 'active', stripe_subscription_id = 'sub_old'",
+            "subscription_status = 'canceled', stripe_subscription_id = 'sub_old'",
+            "subscription_status = 'unpaid', stripe_subscription_id = NULL,
+             ended_unpaid = TRUE, ended_at = NOW()",
+        ] {
+            client
+                .batch_execute(&format!(
+                    "UPDATE account_subscriptions SET {live} WHERE polar_subscription_id = 'polar_sub'"
+                ))
+                .await
+                .expect("set status");
+            let refused = apply_main_migration_list(&client, &available[..=drop_polar])
+                .await
+                .expect_err(live);
+            assert!(
+                refused.to_string().contains("polar_sub"),
+                "{live}: {refused}"
+            );
+        }
+
+        // An ended period left active by a plan change, and a signup that never paid.
+        client
+            .batch_execute(
+                "INSERT INTO accounts (name) VALUES ('ended.example'), ('expired.example');
+                 INSERT INTO account_subscriptions (
+                    account_id, plan_type, billing_period, regular_price_cents,
+                    actual_price_cents, polar_subscription_id, subscription_status,
+                    started_at, ended_at
+                 )
+                 SELECT id, 'growth', 'monthly', 4900, 4900, 'over_' || name,
+                        CASE name WHEN 'ended.example' THEN 'active' ELSE 'incomplete_expired' END,
+                        NOW() - INTERVAL '1 month',
+                        CASE name WHEN 'ended.example' THEN NOW() END
+                 FROM accounts WHERE name IN ('ended.example', 'expired.example');",
+            )
+            .await
+            .expect("add periods polar no longer bills");
+        client
+            .batch_execute(
+                "UPDATE account_subscriptions
+                 SET subscription_status = 'canceled', ended_unpaid = FALSE, ended_at = NULL
+                 WHERE polar_subscription_id = 'polar_sub'",
+            )
+            .await
+            .expect("cancel");
+        apply_main_migration_list(&client, available)
+            .await
+            .expect("apply once canceled");
+        drop_schema(&client, &schema).await;
+    }
+
     #[test]
     fn discovers_embedded_project_and_main_migrations() {
         let project = project_migrations().expect("project migrations");
