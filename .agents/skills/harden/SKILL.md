@@ -39,8 +39,8 @@ afterwards. A subagent that edits and commits leaves a clean tree, so status alo
 Keep your triage notes outside the repository.
 
 **2. Triage.** Reviewers assert false things, so verify each claim before acting. Then fix it
-or decline it with a written reason. Treat each finding as a sample of its class and fix every
-instance, not just the one reported. Make one commit per fix and never amend. Decline
+or decline it with a written reason. Some things are not worth fixing, if it's an unlikely edge condition,
+and the fix is complex or requires many changes, it's usually better to only document the issue with a code comment, we can fix it in the future if it becomes a real problem. Treat each finding as a sample of its class and fix every instance, not just the one reported. Make one commit per fix and never amend. Decline
 out-of-scope findings and note them as follow-ups. Run checks after fixing.
 
 **3. Decide whether to go again.** Three rounds overrides everything here. A round that found
@@ -62,8 +62,8 @@ the changes.
   success, so a cancelled run reads as completed. Enumerate what you accept.
 - **Tests that bypass the real gate.** A test asserting through a predicate production doesn't
   call stays green while the real check is broken.
-- **Read-modify-write without compare-and-set.** Writing back a whole document loses a
-  concurrent change, often a revoke.
+- **Read-modify-write without compare-and-set.** Writing back a whole document can lose a
+  concurrent change.
 
 ## When done
 
