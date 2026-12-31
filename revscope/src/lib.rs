@@ -30,6 +30,7 @@ mod crawler_report;
 mod crawlers;
 mod create_project;
 mod crypto;
+mod dashboard_lock;
 pub mod db;
 mod delete_account;
 mod delete_project;

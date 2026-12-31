@@ -290,7 +290,7 @@ pub(crate) fn authorize_session_project_or_demo(
     project_id: &str,
 ) -> Result<DownloadableProject, AuthError> {
     match ensure_project_access(server_context.clone(), &account.user, project_id) {
-        Ok(()) => {}
+        Ok(()) => require_unlocked_user(&account.user)?,
         Err(AuthError::NoProjectAccess) if is_demo_project_id(project_id) => {
             ensure_project_is_public(server_context, project_id)?;
         }
@@ -312,6 +312,28 @@ pub(crate) fn authorize_session_project_mut(
     Ok(WritableProject { project })
 }
 
+/// [`authorize_session_project_mut`] for what the dashboard itself edits, such
+/// as funnels, which is locked with it.
+pub(crate) fn authorize_dashboard_edit(
+    server_context: Arc<ServerContext>,
+    account: &Account,
+    project_id: &str,
+) -> Result<WritableProject, AuthError> {
+    let project = authorize_session_project_mut(server_context, account, project_id)?;
+    require_unlocked_user(&account.user)?;
+    Ok(project)
+}
+
+/// Refuses an account whose data is locked; see [`crate::dashboard_lock`].
+/// Checked after access to the project, so a project that isn't theirs answers
+/// the same as always.
+pub(crate) fn require_unlocked_user(user: &SessionUser) -> Result<(), AuthError> {
+    if user.dashboard_locked {
+        return Err(AuthError::DashboardLocked);
+    }
+    Ok(())
+}
+
 /// Own project when signed in, otherwise the public demo only.
 /// Used by `/v2/read/projects/{id}/…`. An own project is read within the
 /// account's retention; the demo, read by anyone, has none.
@@ -324,7 +346,10 @@ pub(crate) fn authorize_read_project(
     match account {
         Some(account) => {
             match ensure_project_access(server_context.clone(), &account.user, project_id) {
-                Ok(()) => retention_months = account.user.retention_months,
+                Ok(()) => {
+                    require_unlocked_user(&account.user)?;
+                    retention_months = account.user.retention_months;
+                }
                 Err(AuthError::NoProjectAccess) => {
                     ensure_project_is_public(server_context, project_id)?
                 }
@@ -379,7 +404,8 @@ pub(crate) fn authorize_download_token(
                 &granted.account_id,
                 Some(granted.project_key),
             )
-            .await
+            .await?;
+            crate::dashboard_lock::require_unlocked(&conn, &granted.account_id).await
         })
         // The token names this one project, so a holder who can no longer
         // reach it holds a dead token: 401, as for a revoked query token.
@@ -624,6 +650,7 @@ mod tests {
             email: "test@example.com".to_string(),
             plan: "starter".to_string(),
             retention_months: Some(12),
+            dashboard_locked: false,
             is_admin: false,
             projects: ProjectScope::All,
             account_confirmed: true,

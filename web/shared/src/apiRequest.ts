@@ -33,6 +33,16 @@ export function noticeProjectGone(status: number, error: unknown): void {
 }
 
 /**
+ * Re-reads the account after its trial ended since the tab loaded, so the
+ * dashboard says it's locked rather than failing panel by panel.
+ */
+export function noticeDashboardLocked(code: unknown): void {
+  if (code === "subscription_required") {
+    void revalidateAuthSession();
+  }
+}
+
+/**
  * Reads an API answer's JSON, throwing the server's `error` message, or
  * `fallbackError` when it gave none. A body that is not JSON, like a proxy's
  * HTML 502 page, also throws `fallbackError` rather than a `SyntaxError`.
@@ -40,9 +50,12 @@ export function noticeProjectGone(status: number, error: unknown): void {
 export async function readJson<T>(response: Response, fallbackError: string): Promise<T> {
   noticeUnauthorized(response);
   const payload = (await response.json().catch(() => undefined)) as
-    | (T & { error?: unknown })
+    | (T & { error?: unknown; code?: unknown })
     | undefined;
   noticeProjectGone(response.status, payload?.error);
+  if (!response.ok) {
+    noticeDashboardLocked(payload?.code);
+  }
   if (!response.ok || payload === undefined) {
     throw new Error(typeof payload?.error === "string" ? payload.error : fallbackError);
   }

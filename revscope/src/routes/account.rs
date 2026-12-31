@@ -264,6 +264,7 @@ fn me_response(server_context: &ServerContext, current_user: &MeSuccess) -> MeRe
         account_confirmed: current_user.user.account_confirmed,
         gravatar_url: current_user.gravatar_url.clone(),
         data_retention_months: current_user.user.retention_months,
+        dashboard_locked: current_user.user.dashboard_locked,
         unpaid_subscription: current_user.unpaid_subscription.clone(),
         is_affiliate: current_user.is_affiliate,
         signed_up: false,

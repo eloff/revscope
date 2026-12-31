@@ -188,7 +188,8 @@ fn is_demo_token(configured: Option<TokenSecret>, secret: TokenSecret) -> bool {
 }
 
 /// The account a live token grants, or [`AuthError::InvalidSession`] when the
-/// token is unknown or expired. Deleting the account cascades to its tokens, so
+/// token is unknown or expired, or [`AuthError::DashboardLocked`] while its
+/// account is locked. Deleting the account cascades to its tokens, so
 /// a row that is still here is one whose account is too.
 pub(crate) async fn authorize_token(
     server_context: Arc<ServerContext>,
@@ -201,6 +202,10 @@ pub(crate) async fn authorize_token(
     let live = select_token(server_context.clone(), &secret)
         .await?
         .ok_or(AuthError::InvalidSession)?;
+    // A locked account's token isn't cached, so it works as soon as they subscribe.
+    let conn = open_main_database_read(server_context.clone()).await?;
+    crate::dashboard_lock::require_unlocked(&conn, &live.account_id).await?;
+    drop(conn);
     // Never outlast the token itself: one that expires in a minute must not be
     // cached for five.
     let remaining = u32::try_from(

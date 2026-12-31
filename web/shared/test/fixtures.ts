@@ -17,6 +17,7 @@ export function testSession(overrides: Partial<AuthSession> = {}): AuthSession {
     account_confirmed: true,
     projects: { example_com: testProject("42", "America/New_York") },
     data_retention_months: null,
+    dashboard_locked: false,
     unpaid_subscription: null,
     ...overrides,
   };

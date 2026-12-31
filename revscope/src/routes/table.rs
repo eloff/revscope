@@ -39,7 +39,8 @@ pub(super) enum AuthPolicy {
     OwnProject(fn(&ApiRequest, &Account, &OwnedProject) -> RouteResult),
     /// Like [`Self::OwnProject`], but also the public demo.
     OwnProjectOrDemo(fn(&ApiRequest, &Account, &DownloadableProject) -> RouteResult),
-    /// Like [`Self::OwnProject`], to change the project, which the demo refuses.
+    /// Like [`Self::OwnProject`], to change what the dashboard shows, which the
+    /// demo refuses, as does an account whose dashboard is locked.
     OwnProjectWrite(fn(&ApiRequest, &Account, &WritableProject) -> RouteResult),
     /// The owner's session; for the public demo, any session or none.
     Read(fn(&ApiRequest, &AuthorizedProject) -> RouteResult),

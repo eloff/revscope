@@ -128,6 +128,11 @@ pub struct MeResponse {
     /// today; absent when they show all of it. Older data is kept, just not shown.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data_retention_months: Option<i64>,
+    /// The account has never paid and has no trial or subscription, so its data
+    /// answers `subscription_required` until it has one. Visits are still
+    /// recorded. Sent only when true.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub dashboard_locked: bool,
     /// A paid subscription that ended because it wasn't paid for, which moved the
     /// account onto the free plan. Absent once a new subscription is paid for.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -5,8 +5,8 @@
 use crate::auth::{AuthError, SessionCookie};
 use crate::authorize::{
     Account, authorize_account, authorize_admin, authorize_admin_project, authorize_chat,
-    authorize_download_token, authorize_query_project, authorize_read_project,
-    authorize_session_project, authorize_session_project_mut, authorize_session_project_or_demo,
+    authorize_dashboard_edit, authorize_download_token, authorize_query_project,
+    authorize_read_project, authorize_session_project, authorize_session_project_or_demo,
     authorize_site_admin,
 };
 use crate::download_db;
@@ -62,7 +62,7 @@ pub(super) fn run(request: &ApiRequest, policy: &AuthPolicy) -> RouteResult {
         }
         AuthPolicy::OwnProjectWrite(handle) => {
             let account = require_account(request)?;
-            let project = authorize_session_project_mut(context, &account, request.project_id())
+            let project = authorize_dashboard_edit(context, &account, request.project_id())
                 .map_err(|error| project_error(request, error))?;
             handle(request, &account, &project)
         }

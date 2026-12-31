@@ -474,6 +474,7 @@ async fn set_plan(server: &TestServer, account_name: &str, plan: &str) {
         .await
         .expect("set plan");
     assert_eq!(updated, 1, "{account_name} has one open period");
+    server.context.forget_cached_sessions();
 }
 
 async fn delete_account(server: &TestServer, account_name: &str) {

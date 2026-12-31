@@ -131,6 +131,11 @@ pub(crate) fn map_auth_error(error: AuthError, context: &str) -> Response {
         AuthError::Forbidden(message) => {
             error_response("403 Forbidden", ErrorCode::Forbidden, message)
         }
+        AuthError::DashboardLocked => error_response(
+            "403 Forbidden",
+            ErrorCode::SubscriptionRequired,
+            "this account has no trial or subscription, so its data is locked; an admin can choose a plan at https://revscope.co/billing",
+        ),
         AuthError::EmailUnverified => error_response(
             "403 Forbidden",
             ErrorCode::EmailUnverified,

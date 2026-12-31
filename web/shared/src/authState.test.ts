@@ -115,6 +115,13 @@ describe("parseAuthSession", () => {
     expect(parseAuthSession(plain)?.is_affiliate).toBe(false);
   });
 
+  it("reads the dashboard lock, which the server sends only when true", async () => {
+    const { parseAuthSession } = await loadAuthState();
+    expect(parseAuthSession(testSession({ dashboard_locked: true }))?.dashboard_locked).toBe(true);
+    const { dashboard_locked: _, ...plain } = testSession();
+    expect(parseAuthSession(plain)?.dashboard_locked).toBe(false);
+  });
+
   it.each([
     ["null", null],
     ["a string", "user"],

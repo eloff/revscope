@@ -61,6 +61,11 @@ export type AuthSession = {
    */
   data_retention_months: number | null;
   /**
+   * The account has never paid and has no trial or subscription, so its data
+   * is locked until it has one. Its visits are still recorded.
+   */
+  dashboard_locked: boolean;
+  /**
    * A paid subscription that ended unpaid and moved the account onto the free
    * plan. Sent to admins only, since only they can pay it.
    */
@@ -197,6 +202,8 @@ export function parseAuthSession(value: unknown): AuthSession | null {
     // Absent means unlimited, as from a server that keeps everything.
     data_retention_months:
       typeof payload.data_retention_months === "number" ? payload.data_retention_months : null,
+    // Sent only when true.
+    dashboard_locked: payload.dashboard_locked === true,
     unpaid_subscription: parseUnpaidSubscription(payload.unpaid_subscription),
   };
 }
@@ -280,6 +287,7 @@ function authSessionsEqual(left: AuthSession | null, right: AuthSession): boolea
     left.account_confirmed === right.account_confirmed &&
     left.gravatar_url === right.gravatar_url &&
     left.data_retention_months === right.data_retention_months &&
+    left.dashboard_locked === right.dashboard_locked &&
     unpaidSubscriptionsEqual(left.unpaid_subscription, right.unpaid_subscription) &&
     projectsEqual(left.projects, right.projects)
   );

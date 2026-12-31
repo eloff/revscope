@@ -65,6 +65,12 @@ async fn free_account(server: &TestServer) -> io::Result<Account> {
     )
     .await
     .expect("move to the free plan");
+    conn.execute(
+        "UPDATE accounts SET free_access = TRUE WHERE id = $1::text::uuid",
+        &[&body["account_id"].as_str().expect("account id")],
+    )
+    .await
+    .expect("keep its dashboard open");
 
     // Logging in again reads the plan fresh rather than from the session cache.
     let login = server

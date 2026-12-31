@@ -14,6 +14,7 @@
 use tokio_postgres::types::ToSql;
 
 use crate::auth::AuthError;
+use crate::dashboard_lock::HAS_PAID_SQL;
 use crate::db::main::Connection;
 use crate::plan_retention::RETENTION_STATUS_SQL;
 use crate::projects::plan_includes_paid_features;
@@ -53,16 +54,9 @@ pub(crate) async fn allowance(conn: &Connection, account_id: &str) -> Result<All
              -- The trial date can't say this alone: a first charge can fail after it
              -- passes, and it can stay set once paid, since webhooks copy the
              -- provider's. A status can't either: `active` can precede the first
-             -- charge, and `past_due` can follow months of payments. A trial's
-             -- first invoice can be a paid $0.
+             -- charge, and `past_due` can follow months of payments.
              a.trial_ends_at IS NOT NULL
-                AND NOT EXISTS (
-                    SELECT 1 FROM account_orders o
-                    WHERE o.account_id = a.id
-                      AND o.paid
-                      AND o.total_amount_cents > 0
-                      AND o.status <> 'refunded'
-                ),
+                AND NOT {HAS_PAID_SQL},
              (
                  SELECT COALESCE(SUM(prompt_tokens + completion_tokens), 0)::bigint
                  FROM chat_usage

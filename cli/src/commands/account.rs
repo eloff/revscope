@@ -71,7 +71,7 @@ pub fn signup(context: &mut Context, args: &SignupArgs) -> Result<Report> {
     // A server without RevScope's billing puts every signup on a plan of its own.
     if me.plan == SIGNUP_PLAN {
         notes.push(
-            "The plan's free trial hasn't started. To start it, the account's owner adds a payment method at https://revscope.co/billing."
+            "The plan's free trial hasn't started. To start it, the account's owner adds a payment method at https://revscope.co/billing. Visits are recorded already, but the dashboard and queries are locked until then."
                 .to_string(),
         );
     }
@@ -241,6 +241,10 @@ impl Render for SignedIn {
                 "\n\nAsk AI, Google Analytics imports and integrations stay off until someone on the account confirms their email address. New accounts are emailed a link, and `revscope password-reset --email {}` confirms it too.",
                 me.email
             ));
+        }
+        // A new account's own note says this, and how its trial starts.
+        if me.dashboard_locked && self.notes.is_empty() {
+            out.push_str("\n\nThe account has no trial or subscription, so its dashboard and queries are locked. Visits are still recorded. An admin can choose a plan at https://revscope.co/billing.");
         }
         for note in &self.notes {
             out.push_str("\n\n");

@@ -25,6 +25,7 @@ async fn sign_up(server: &TestServer, tag: &str) -> io::Result<SignedUp> {
     let signup = NewSignup::new(tag);
     let response = server.post_json(SIGNUP_PATH, &signup.body(), &[]).await?;
     assert_eq!(response.status_code(), 200, "{}", response.body_str());
+    common::signup::mark_subscription_paid(server, &signup.account_name).await;
     let body: Value = response.json();
     assert_eq!(body["account_confirmed"], json!(false), "{body}");
     let project_id = body["projects"][&signup.project_name]["id"]

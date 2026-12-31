@@ -181,10 +181,11 @@ pub(crate) async fn signup(
         .query_one(
             // trial_ends_at is NULL until payments are enabled; then set to
             // NOW() + INTERVAL '{TRIAL_DAYS} days' (sync with web/site/src/lib/pricing.ts).
-            "INSERT INTO accounts (name, trial_ends_at)
-             VALUES ($1, NULL)
+            // An affiliate's account is free, so its dashboard never locks.
+            "INSERT INTO accounts (name, trial_ends_at, free_access)
+             VALUES ($1, NULL, $2)
              RETURNING id::text",
-            &[&account_name],
+            &[&account_name, &affiliate.is_some()],
         )
         .await
         .map_err(map_account_insert_error)?;

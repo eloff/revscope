@@ -886,6 +886,7 @@ async fn signup(server: &TestServer, tag: &str) -> io::Result<TestAccount> {
         )
         .await?;
     assert_eq!(response.status_code(), 200, "{}", response.body_str());
+    common::signup::mark_subscription_paid(server, &account_name).await;
     let body: Value = response.json();
     let project_id = body["projects"][&project_name]["id"]
         .as_str()

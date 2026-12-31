@@ -640,6 +640,7 @@ async fn signup(server: &TestServer, tag: &str) -> io::Result<TestAccount> {
         )
         .await?;
     assert_eq!(response.status_code(), 200, "{}", response.body_str());
+    common::signup::mark_subscription_paid(server, &account_name).await;
     // So the owner reaches the routes that wait for a confirmed email too.
     common::signup::mark_email_verified(server, &format!("{slug}@example.com")).await;
     let body: Value = response.json();

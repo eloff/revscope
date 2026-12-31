@@ -105,12 +105,17 @@ impl SessionCache {
         self.users.retain(|user| user.user_id != user_id);
     }
 
-    /// Every session on one account, as after a plan change, so /me shows the
-    /// new plan at once (nothing gates on the cached plan: the AI quota reads
-    /// it from Postgres), or after someone on it confirms their email.
+    /// Every session on one account, as after a plan or subscription change, so
+    /// /me shows it and the dashboard locks or unlocks at once, or after someone
+    /// on it confirms their email.
     pub(crate) fn invalidate_account(&self, account_id: &str) {
         self.generation.fetch_add(1, Ordering::SeqCst);
         self.users.retain(|user| user.account_id != account_id);
+    }
+
+    pub(crate) fn clear(&self) {
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        self.users.retain(|_| false);
     }
 }
 
@@ -128,6 +133,7 @@ mod tests {
             email: "test@example.com".to_string(),
             plan: "starter".to_string(),
             retention_months: Some(12),
+            dashboard_locked: false,
             is_admin: true,
             projects: crate::user_access::ProjectScope::All,
             account_confirmed: true,

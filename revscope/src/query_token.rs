@@ -16,7 +16,7 @@ use serde::Serialize;
 use tokio_postgres::types::ToSql;
 
 use crate::auth::{self, AuthError, SessionCookie};
-use crate::authorize::{Account, OwnedProject, ensure_project_access};
+use crate::authorize::{Account, OwnedProject, ensure_project_access, require_unlocked_user};
 use crate::db::{open_main_database_read, open_main_database_write, parse_project_id};
 use crate::server_context::ServerContext;
 use crate::tokens::{QUERY_TOKEN_TTL_SECONDS, TokenSecret};
@@ -89,7 +89,8 @@ pub(crate) fn authorize_project(
     match auth {
         ProjectAuth::Session(session) => {
             let user = block_on(auth::session_user(server_context.clone(), session))?;
-            ensure_project_access(server_context, &user, project_id)
+            ensure_project_access(server_context, &user, project_id)?;
+            require_unlocked_user(&user)
         }
         ProjectAuth::QueryToken(secret) => {
             let requested =
@@ -118,6 +119,11 @@ fn project_key_for_token(
 
     let live = block_on(select_query_token(server_context.clone(), &secret))?
         .ok_or(AuthError::InvalidSession)?;
+    // A locked account's token isn't cached, so it works as soon as they subscribe.
+    block_on(async {
+        let conn = open_main_database_read(server_context.clone()).await?;
+        crate::dashboard_lock::require_unlocked(&conn, &live.account_id).await
+    })?;
     // Never outlast the token itself: one that expires in a minute must not be
     // cached for five.
     let remaining = u32::try_from(
@@ -135,6 +141,7 @@ fn project_key_for_token(
 
 struct LiveToken {
     project_key: i32,
+    account_id: String,
     /// Seconds since the unix epoch.
     expires_at: i64,
 }
@@ -188,13 +195,13 @@ async fn select_query_token(
     let conn = open_main_database_read(server_context).await?;
     let row = conn
         .query_opt(
-            "SELECT project_id, trunc(EXTRACT(EPOCH FROM expires_at))::bigint
-             FROM api_tokens
+            "SELECT t.project_id, trunc(EXTRACT(EPOCH FROM t.expires_at))::bigint, p.account_id::text
+             FROM api_tokens t
+             -- project_id is nullable since MCP tokens landed; the join leaves a
+             -- query token without one granting nothing rather than every project.
+             INNER JOIN projects p ON p.id = t.project_id
              WHERE token_hash = $1
              AND kind = 'query'
-             -- Nullable since MCP tokens landed; a query token without one
-             -- grants nothing rather than every project.
-             AND project_id IS NOT NULL
              AND expires_at > NOW()
              LIMIT 1",
             &[&secret.hash()],
@@ -204,6 +211,7 @@ async fn select_query_token(
     Ok(row.map(|row| LiveToken {
         project_key: row.get(0),
         expires_at: row.get(1),
+        account_id: row.get(2),
     }))
 }
 

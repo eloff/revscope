@@ -14,7 +14,6 @@ import {
   Show,
   untrack,
 } from "solid-js";
-import revscopeLogo from "../../assets/revscope-logo.svg";
 import {
   clampRangeToMaxDays,
   clampRangeToRetention,
@@ -43,6 +42,7 @@ import {
 } from "../../lib/segmentFilters";
 import { formatUtcOffset } from "../../lib/timezone";
 import type { ActiveFilterChip } from "./ActiveFilters";
+import DashboardBrand from "./DashboardBrand";
 import {
   calendarGrid,
   calendarMonth,
@@ -63,8 +63,6 @@ import {
   dateRangeTimezone,
   filtersBar,
   filtersBarAccount,
-  filtersBarBrandLink,
-  filtersBarLogoImage,
   periodNavButtonNext,
   periodNavButtonPrev,
   periodNavIcon,
@@ -433,15 +431,7 @@ export default function DashboardFilters(props: DashboardFiltersProps) {
   return (
     <div class={filtersBar}>
       <Show when={showBrand()}>
-        <a href="/" class={filtersBarBrandLink} aria-label="RevScope home">
-          <img
-            class={filtersBarLogoImage}
-            src={revscopeLogo.src}
-            width={revscopeLogo.width}
-            height={revscopeLogo.height}
-            alt=""
-          />
-        </a>
+        <DashboardBrand />
       </Show>
       {/* Enable when we start developing the product analytics views.
       <SegmentedControl

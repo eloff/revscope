@@ -72,7 +72,8 @@ impl NewSignup {
 }
 
 /// Marks a signup's subscription as paid, for tests of what a paying account can
-/// do. A build with billing leaves a paid plan unpaid until checkout completes.
+/// do. A build with billing leaves a paid plan unpaid until checkout completes,
+/// and locks the account's data until then.
 pub async fn mark_subscription_paid(server: &TestServer, account_name: &str) {
     let conn = revscope::db::open_main_database_write(server.context.clone())
         .await
@@ -87,6 +88,7 @@ pub async fn mark_subscription_paid(server: &TestServer, account_name: &str) {
         .await
         .expect("mark subscription paid");
     assert_eq!(updated, 1, "{account_name} has one open period");
+    server.context.forget_cached_sessions();
 }
 
 /// Confirms a user's email through the route its emailed link calls, for tests

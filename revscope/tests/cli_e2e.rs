@@ -432,6 +432,22 @@ async fn queries_tables_and_schema_read_the_real_database() -> io::Result<()> {
     let cli = Cli::new(&server);
     let account = cli.signup("cli-query").await;
 
+    if cfg!(feature = "billing") {
+        let locked = cli.run(&["--json", "query", "SELECT 1"]).await;
+        locked.assert_exit(4);
+        assert_eq!(
+            locked.json()["error"]["code"],
+            json!("subscription_required")
+        );
+        let whoami = cli.run(&["whoami"]).await;
+        assert!(
+            whoami.stdout.contains("queries are locked"),
+            "{}",
+            whoami.stdout
+        );
+    }
+    common::signup::mark_subscription_paid(&server, &account.account_name).await;
+
     let tables = cli.run(&["--json", "tables"]).await;
     tables.assert_ok();
     let names = tables.json();
@@ -752,6 +768,7 @@ async fn a_signup_is_held_to_one_project_and_names_are_checked() -> io::Result<(
         assert_eq!(second.json()["name"], json!(second_name));
     }
 
+    common::signup::mark_subscription_paid(&server, &account.account_name).await;
     cli.run(&["--project", &account.project, "tables"])
         .await
         .assert_ok();
@@ -902,6 +919,7 @@ async fn events_waiting_for_a_flush_are_counted_before_they_are_saved() -> io::R
     let server = TestServer::spawn_on_disk("cli-queued").await?;
     let cli = Cli::new(&server);
     let account = cli.signup("cli-queued").await;
+    common::signup::mark_subscription_paid(&server, &account.account_name).await;
 
     post_visit(&server, &account.project, "/", 1).await;
     let status = cli.run(&["--json", "install", "status"]).await;

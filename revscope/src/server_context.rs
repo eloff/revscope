@@ -317,6 +317,13 @@ impl ServerContext {
         self.mcp_demo_token = parse_demo_token(token);
     }
 
+    /// Makes the next request with any session read its account from Postgres,
+    /// for a test that changed the account there directly.
+    #[doc(hidden)]
+    pub fn forget_cached_sessions(&self) {
+        self.session_cache.clear();
+    }
+
     /// Makes the admins of `account_id` site admins, as `REVSCOPE_ADMIN_ACCOUNT_ID`
     /// does. Public only so the integration tests can name one.
     #[doc(hidden)]

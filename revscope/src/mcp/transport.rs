@@ -77,7 +77,11 @@ pub(crate) async fn handle_mcp_request(
         Err(AuthError::InvalidSession | AuthError::InvalidCredentials) => {
             return unauthorized(parsed.host, "the MCP access token is not valid");
         }
-        Err(error) => return crate::routes::map_auth_error(error, "mcp"),
+        Err(error) => {
+            let mut response = crate::routes::map_auth_error(error, "mcp");
+            discovery::with_cors_headers(&mut response);
+            return response;
+        }
     };
 
     let Some(_permit) = server_context.acquire_request_slot(None).await else {

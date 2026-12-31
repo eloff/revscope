@@ -94,6 +94,9 @@ pub(crate) struct SessionUser {
     /// What the account's dashboards may show, from
     /// [`crate::plan_retention::account_retention_months`].
     pub(crate) retention_months: Option<i64>,
+    /// Whether the account must subscribe before it sees its data; see
+    /// [`crate::dashboard_lock`].
+    pub(crate) dashboard_locked: bool,
     pub(crate) is_admin: bool,
     pub(crate) projects: ProjectScope,
     /// Whether someone on the account has confirmed their email, which the
@@ -139,6 +142,8 @@ pub(crate) enum AuthError {
     InvalidCredentials,
     Conflict(&'static str),
     Forbidden(&'static str),
+    /// Waits for the account to subscribe; see [`crate::dashboard_lock`].
+    DashboardLocked,
     /// Waits for the user to confirm their email; see [`crate::email_verification`].
     EmailUnverified,
     /// The caller may use the route, but has nothing by that id. Also what a
@@ -947,7 +952,8 @@ async fn load_session_user(
                         OR member.email_verified_at IS NOT NULL
                         OR EXISTS (SELECT 1 FROM user_identities i WHERE i.user_id = member.id)
                     )
-                )
+                ),
+                a.free_access OR {}
              FROM sessions s
              INNER JOIN users u ON u.id = s.user_id
              INNER JOIN accounts a ON a.id = u.account_id
@@ -956,7 +962,8 @@ async fn load_session_user(
              WHERE s.token_hash = $1
              AND s.expires_at > NOW()
              LIMIT 1",
-                crate::plan_retention::RETENTION_STATUS_SQL
+                crate::plan_retention::RETENTION_STATUS_SQL,
+                crate::dashboard_lock::HAS_PAID_SQL
             ),
             &[&token.hash()],
         )
@@ -974,6 +981,11 @@ async fn load_session_user(
         retention_months: crate::plan_retention::account_retention_months(
             &plan,
             subscription_status.as_deref(),
+        ),
+        dashboard_locked: crate::dashboard_lock::is_locked(
+            &plan,
+            subscription_status.as_deref(),
+            row.get(10),
         ),
         plan,
         is_admin: row.get(6),

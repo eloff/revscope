@@ -17,6 +17,8 @@ pub enum ErrorCode {
     /// Allowed once someone on the account confirms their email address, by a
     /// link we email, a password reset, or a Google or Apple sign-in.
     EmailUnverified,
+    /// Allowed once the account has a trial or subscription.
+    SubscriptionRequired,
     NotFound,
     Conflict,
     MethodNotAllowed,

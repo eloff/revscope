@@ -63,6 +63,22 @@ describe("readJson on a 404", () => {
   });
 });
 
+describe("readJson on a locked account's data", () => {
+  afterEach(async () => {
+    await signOut();
+  });
+
+  it("re-reads the account, so the dashboard shows that it's locked", async () => {
+    const locked = { ...signIn(), dashboard_locked: true };
+    mockApi("get", "/v2/session/me", locked);
+    const { result } = renderHook(useAuthState);
+    await expect(
+      readJson(response('{"error":"locked","code":"subscription_required"}', 403), "fallback"),
+    ).rejects.toThrow("locked");
+    await vi.waitFor(() => expect(result.authUser()).toEqual(locked));
+  });
+});
+
 describe("readJson on a 401", () => {
   afterEach(async () => {
     await signOut();

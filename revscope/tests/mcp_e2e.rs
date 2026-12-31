@@ -831,6 +831,46 @@ async fn mcp_authorization(server: &TestServer, account: &TestAccount) -> io::Re
     ))
 }
 
+/// Only a build with billing leaves a signup without a subscription.
+#[cfg(feature = "billing")]
+#[tokio::test]
+async fn a_locked_accounts_token_waits_for_a_subscription() -> io::Result<()> {
+    let server = TestServer::spawn("mcp-locked").await?;
+    let account = signup(&server, "mcplocked").await?;
+    let authorization = mcp_authorization(&server, &account).await?;
+    let headers = [
+        ("Authorization", authorization.as_str()),
+        ("Accept", MCP_ACCEPT),
+    ];
+    let list = jsonrpc("tools/call", json!({ "name": "list_projects" }), 1);
+
+    common::signup::main_db(&server)
+        .await
+        .execute(
+            "UPDATE account_subscriptions SET subscription_status = NULL
+             WHERE account_id = (SELECT id FROM accounts WHERE name = $1)",
+            &[&account.account_name],
+        )
+        .await
+        .expect("take the subscription away");
+    let locked = server.post_json(MCP_PATH, &list, &headers).await?;
+    assert_eq!(locked.status_code(), 403, "{}", locked.body_str());
+    assert_eq!(
+        locked.json::<Value>()["code"],
+        json!("subscription_required")
+    );
+    assert_eq!(locked.header("access-control-allow-origin"), Some("*"));
+
+    common::signup::mark_subscription_paid(&server, &account.account_name).await;
+    let listed = mcp_result(&server, &list, &headers).await?;
+    assert!(
+        tool_text(&listed).contains(&account.project_name),
+        "{listed}"
+    );
+    delete_account(&server, &account.account_name).await;
+    Ok(())
+}
+
 /// Calls `run_query`, asserts it came back as a tool error, and returns the
 /// message the agent would read.
 async fn query_error(
@@ -972,6 +1012,7 @@ async fn signup(server: &TestServer, tag: &str) -> io::Result<TestAccount> {
         )
         .await?;
     assert_eq!(response.status_code(), 200, "{}", response.body_str());
+    common::signup::mark_subscription_paid(server, &account_name).await;
     let body: Value = response.json();
     let project_id = body["projects"][&project_name]["id"]
         .as_str()

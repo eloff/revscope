@@ -55,6 +55,7 @@ async fn referred_purchases_earn_tiered_commissions_that_refunds_reverse_and_pay
     if cfg!(feature = "billing") {
         assert_eq!(me["plan"], "free");
     }
+    assert_eq!(me["dashboard_locked"], Value::Null);
     assert_eq!(me["projects"], json!({}));
 
     // Refs are unique regardless of case, though matched exactly.

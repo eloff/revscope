@@ -857,6 +857,70 @@ mod tests {
         drop_schema(&client, &schema).await;
     }
 
+    #[tokio::test]
+    async fn free_and_paying_accounts_keep_access_and_trials_do_not_get_it() {
+        let schema = scratch_schema("free_access");
+        let client = scratch_connection(&schema).await;
+        let available = main_migrations().expect("main migrations");
+        let free_access = available
+            .iter()
+            .position(|migration| migration.name.contains("free_access"))
+            .expect("migration that adds free access");
+        apply_main_migration_list(&client, &available[..free_access])
+            .await
+            .expect("apply the migrations before it");
+        client
+            .batch_execute(
+                "WITH terms (name, plan, status) AS (VALUES
+                    ('free', 'free', NULL),
+                    ('unpaid', 'starter', NULL),
+                    ('unsettled', 'starter', 'incomplete'),
+                    ('expired', 'starter', 'incomplete_expired'),
+                    ('friend', 'founder_friends', 'past_due'),
+                    ('trial', 'starter', 'trialing'),
+                    ('overdue', 'starter', 'past_due'),
+                    ('paying', 'growth', 'active'),
+                    ('enterprise', 'enterprise', NULL)
+                 ),
+                 added AS (
+                    INSERT INTO accounts (name) SELECT 'fa_' || name FROM terms RETURNING id, name
+                 )
+                 INSERT INTO account_subscriptions (
+                    account_id, plan_type, billing_period, regular_price_cents,
+                    actual_price_cents, subscription_status
+                 )
+                 SELECT added.id, terms.plan::plan_type, 'monthly', 0, 0, terms.status
+                 FROM added JOIN terms ON added.name = 'fa_' || terms.name",
+            )
+            .await
+            .expect("add accounts");
+        apply_main_migration_list(&client, available)
+            .await
+            .expect("apply it");
+        let kept: Vec<String> = client
+            .query(
+                "SELECT name FROM accounts WHERE free_access AND name LIKE 'fa_%' ORDER BY name",
+                &[],
+            )
+            .await
+            .expect("read free access")
+            .iter()
+            .map(|row| row.get(0))
+            .collect();
+        assert_eq!(
+            kept,
+            [
+                "fa_expired",
+                "fa_free",
+                "fa_friend",
+                "fa_paying",
+                "fa_unpaid",
+                "fa_unsettled"
+            ]
+        );
+        drop_schema(&client, &schema).await;
+    }
+
     #[test]
     fn discovers_embedded_project_and_main_migrations() {
         let project = project_migrations().expect("project migrations");

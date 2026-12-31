@@ -128,7 +128,7 @@ or `--api-url`. Plain `http://` is refused except to a loopback address, so a cr
 
 ## Limits
 
-- `signup` creates accounts on the Starter plan, whose free trial starts once the account's owner adds a payment method at <https://revscope.co/billing>. Other plans are chosen there too.
+- `signup` creates accounts on the Starter plan, whose free trial starts once the account's owner adds a payment method at <https://revscope.co/billing>. Other plans are chosen there too. Visits are recorded from the start, but until the trial starts `query`, `tables` and `schema` fail with exit status 4 and the code `subscription_required`, and `whoami --json` shows `"dashboard_locked": true`. The same goes for an account that has never paid once its trial ends.
 - The CLI doesn't change your site's code. `install snippet` prints what to add.
 - Credentials are saved without being tried. Syncs run on a schedule, and a changed credential is due on the next pass, so `integrations connect --wait 300` waits for one to finish. A sync with the old credential doesn't count, but the wait can run out if another integration's sync is ahead of it.
 - `query` offsets stop at 5000, so narrow a larger result with `WHERE`.
